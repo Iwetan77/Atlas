@@ -5,12 +5,13 @@ import { DarkTheme, DefaultTheme, type ErrorBoundaryProps, router, Stack, ThemeP
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Appearance, Platform } from 'react-native';
 
 import { useAtlasAuth } from '@/auth/context';
 import { markWelcomeShown, rememberSignedIn, startedWithSession, takeSigningOut } from '@/auth/device-session';
 import { AtlasAuthProvider } from '@/auth/provider';
+import { OpeningAnimation, opensWithAnimation } from '@/components/opening-animation';
 import { StartupError, StartupStatus } from '@/components/startup-status';
 import { UpdateGate } from '@/components/update-prompt';
 import { AddMoneyProvider } from '@/funding/add-money';
@@ -81,6 +82,9 @@ export default function RootLayout() {
     Inter_600SemiBold,
   });
   const fontsSettled = fontsLoaded || !!fontError;
+  // The logo animation plays once per launch, over the app starting underneath it.
+  const [opening, setOpening] = useState(opensWithAnimation);
+  const openingDone = useCallback(() => setOpening(false), []);
 
   // The native splash only waits for fonts. Sign-in start-up shows its own status screen, so a
   // stalled SDK can never hide behind the splash.
@@ -114,6 +118,7 @@ export default function RootLayout() {
           </PinProvider></NotificationsProvider>
         </AtlasAuthProvider>
       </SettingsProvider>
+      {opening && <OpeningAnimation onDone={openingDone} />}
     </ThemeProvider>
   );
 }
