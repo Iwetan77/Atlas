@@ -8,6 +8,8 @@ const OPENING = require('../../assets/videos/atlas-opening.mp4');
 export const OPENING_BACKGROUND = '#100A0F';
 // The clip runs 5.8 s. A video that never starts or stalls still lets the app through.
 const LONGEST_MS = 8_000;
+// A browser that refuses to autoplay leaves the clip on its first frame (plain dark): go in instead.
+const START_MS = 2_000;
 const FADE_MS = 250;
 
 // Pages someone opens from a shared link go straight to what they came for.
@@ -39,7 +41,6 @@ export function OpeningAnimation({ onDone }: { onDone: () => void }) {
   const player = useVideoPlayer(OPENING, (p) => {
     p.loop = false;
     p.muted = true;
-    p.play();
   });
 
   const leave = useCallback(() => {
@@ -55,6 +56,14 @@ export function OpeningAnimation({ onDone }: { onDone: () => void }) {
     const status = player.addListener('statusChange', ({ status }) => {
       if (status === 'error') leave();
     });
+    let started = false;
+    const playing = player.addListener('playingChange', ({ isPlaying }) => {
+      if (isPlaying) started = true;
+    });
+    // Play once the video is on screen: on the web the player only starts videos already mounted,
+    // and the view mounts its video before this effect runs.
+    player.play();
+    const unstarted = setTimeout(() => { if (!started) leave(); }, START_MS);
     const longest = setTimeout(() => leave(), LONGEST_MS);
     // Someone who asked their phone for less motion goes straight in.
     if (Platform.OS !== 'web') {
@@ -63,6 +72,8 @@ export function OpeningAnimation({ onDone }: { onDone: () => void }) {
     return () => {
       ended.remove();
       status.remove();
+      playing.remove();
+      clearTimeout(unstarted);
       clearTimeout(longest);
     };
   }, [player, leave]);
@@ -84,6 +95,8 @@ export function OpeningAnimation({ onDone }: { onDone: () => void }) {
           style={StyleSheet.absoluteFill}
           contentFit={fit}
           nativeControls={false}
+          // iPhone autoplays a muted video only when it plays inside the page.
+          playsInline
           allowsPictureInPicture={false}
           pointerEvents="none"
         />
