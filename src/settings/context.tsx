@@ -5,6 +5,8 @@ import type { DisplayCurrency } from '@/api/contract';
 
 export type Settings = {
   displayCurrency: DisplayCurrency;
+  // Where the user lives, as an ISO code, chosen while setting up the account. It picks the currency.
+  country: string | null;
   // Blur/hide balance figures on screen.
   stealthMode: boolean;
   // Show zero-balance assets in the Home breakdown.
@@ -15,6 +17,7 @@ export type Settings = {
 
 const DEFAULTS: Settings = {
   displayCurrency: 'NGN',
+  country: null,
   stealthMode: false,
   showEmptyPockets: false,
   dismissedPromos: [],

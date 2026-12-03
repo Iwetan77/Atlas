@@ -39,7 +39,7 @@ function tokenWithin<T>(token: Promise<T>, ms: number): Promise<T> {
   return Promise.race([token, late]).finally(() => clearTimeout(timer));
 }
 
-type Account = { owner: string; handle: string | null; configured: boolean };
+type Account = { owner: string; handle: string | null; displayName: string | null; configured: boolean };
 // Who each person was last confirmed as during this run: a session rebuilt for them starts from it
 // instead of checking from scratch (and showing "Securing your account" again).
 const confirmed = new Map<string, Account>();
@@ -90,7 +90,7 @@ function PinSession({ person, children }: { person: string | null; children: Rea
         if (!token) throw new Error(STALLED);
         const [me, pin] = await Promise.all([engineGet<Me>('/v1/me', token, { timeoutMs: 15_000 }), pinStatus(async () => token)]);
         if (!mounted.current || generation.current !== round) return;
-        const next = { owner: userId, handle: me.handle, configured: pin.configured };
+        const next = { owner: userId, handle: me.handle, displayName: me.displayName, configured: pin.configured };
         confirmed.set(userId, next);
         setAccount(next); setProblem(null);
         return;
@@ -149,7 +149,7 @@ function PinSession({ person, children }: { person: string | null; children: Rea
             : <><ActivityIndicator color={colors.accentPink} /><Text color="textSecondary">Securing your account…</Text>
               {slow ? <PillButton label="Sign out" tone="secondary" size="sm" onPress={logout} /> : null}</>}
         </View>
-      ) : <PinSetup key={`pin-setup-${theme}`} handle={mine.handle} onDone={() => { setJustSetUp(true); void reload(); }} /> : (
+      ) : <PinSetup key={`pin-setup-${theme}`} handle={mine.handle} displayName={mine.displayName} onDone={() => { setJustSetUp(true); void reload(); }} /> : (
         <AppLock active={authenticated} startLocked={!justSetUp} userId={userId} handle={mine?.handle ?? null}>{children}</AppLock>
       )}
       <Modal key={`payment-pin-${theme}`} visible={!!waiting} transparent animationType="slide" onRequestClose={cancel}>

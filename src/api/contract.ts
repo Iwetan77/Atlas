@@ -420,7 +420,7 @@ export type IntentStatus = {
 // ── Identity: @handles ──────────────────────────────────────────────────────────────────
 // Friends find each other by handle (Privy SMS can't verify Nigerian numbers).
 // GET  /v1/me → Me
-// POST /v1/me/handle { handle } → Me   (400 invalid: 3–20 of [a-z0-9_]; 409 taken)
+// POST /v1/me/handle { handle, displayName? } → Me   (400 invalid: 3–20 of [a-z0-9_]; 409 taken)
 // GET  /v1/users/resolve?handle=ade → Recipient   (404 unknown)
 export type Me = {
   userId: string;
