@@ -1,4 +1,5 @@
 import type { DisplayCurrency } from '@/api/contract';
+import { countryOfTimeZone } from '@/onboarding/time-zones';
 
 // Every country and territory, by ISO code, in English name order.
 export const COUNTRIES: readonly (readonly [code: string, name: string])[] = [
@@ -75,25 +76,28 @@ export const CURRENCY_NAMES: Record<DisplayCurrency, string> = {
   NGN: 'naira (₦)', GHS: 'cedis (GH₵)', KES: 'shillings (KSh)', ZAR: 'rand (R)', GBP: 'pounds (£)', EUR: 'euros (€)', USD: 'dollars ($)',
 };
 
-// The country the device says it's in, when it says (a language set to "en-GH", say); Nigeria otherwise.
-// "en-US" is what most phones ship with wherever they're sold, so it isn't taken as a country.
-export function guessCountry(): string {
+// Where the device seems to be: its time zone's country (Africa/Lagos is Nigeria, Europe/London the UK),
+// else the region in its language setting ("en-GH"). "en-US" is what most phones ship with wherever
+// they're sold, so it alone isn't taken as the US. Null when neither says: nothing is picked for you.
+export function guessCountry(): string | null {
+  const known = (code: string | null | undefined) => (code && COUNTRIES.some(([c]) => c === code) ? code : null);
   try {
+    const zone = known(countryOfTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone ?? ''));
+    if (zone) return zone;
     const locales = [
       ...(typeof navigator !== 'undefined' && Array.isArray(navigator.languages) ? navigator.languages : []),
       Intl.DateTimeFormat().resolvedOptions().locale,
     ];
     for (const locale of locales) {
-      const region = /[-_]([A-Z]{2})(?:$|[-_])/.exec(locale)?.[1];
-      if (region && region !== 'US' && COUNTRIES.some(([code]) => code === region)) return region;
+      const region = known(/[-_]([A-Z]{2})(?:$|[-_])/.exec(locale)?.[1]);
+      if (region && region !== 'US') return region;
     }
   } catch {}
-  return 'NG';
+  return null;
 }
 
-// The country's flag, drawn from its code. Windows browsers have no flag emoji (they show two
-// letters), so there it's null and the code is shown instead.
-export function flagOf(code: string): string | null {
-  if (typeof navigator !== 'undefined' && /Win/i.test(navigator.platform ?? '')) return null;
+// The country's flag as an emoji, drawn from its code (phones and Macs draw these; the website uses
+// images instead, see components/ui/flag).
+export function flagEmoji(code: string): string {
   return String.fromCodePoint(...[...code].map((letter) => 0x1f1e6 + letter.charCodeAt(0) - 65));
 }
