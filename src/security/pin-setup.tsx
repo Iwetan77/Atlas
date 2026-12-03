@@ -17,9 +17,9 @@ import { useSettings } from '@/settings/context';
 import { colors, fonts, radii, spacing, themedStyles } from '@/theme';
 
 type Step = 'name' | 'country' | 'handle' | 'pin';
-const STEP_LABEL: Record<Step, string> = { name: 'Name', country: 'Home', handle: 'Handle', pin: 'PIN' };
+const STEP_LABEL: Record<Step, string> = { name: 'Name', country: 'Country', handle: 'Handle', pin: 'PIN' };
 
-// Setting up an account fills in an Atlas passport: your name, where home is (which picks the currency
+// Setting up an account fills in an Atlas passport: your name, where you're from (which picks the currency
 // money is shown in), your @handle, then a payment PIN. The passport fills in at the top as you go, and
 // tapping a line on it goes back to change it; the question you're on sits under it.
 // `change`: only the PIN, to change it.
@@ -106,7 +106,7 @@ export function PinSetup({ handle: initialHandle, displayName = null, onDone, ch
       </View>
       <PillButton label="Continue" disabled={!first.trim()} onPress={saveName} />
     </Question>;
-    if (step === 'country') return <Question title="Where’s home right now?"
+    if (step === 'country') return <Question title="Where are you from?"
       description={`Atlas shows your money in your own currency: ${CURRENCY_NAMES[currency]} for ${home}.`}>
       <Field prefix={<Icon name="search" size={17} color="textDisabled" />} placeholder="Search" value={search}
         onChangeText={setSearch} clearable autoCorrect={false} accessibilityLabel="Search countries" style={styles.input} />
@@ -125,16 +125,16 @@ export function PinSetup({ handle: initialHandle, displayName = null, onDone, ch
           {!found.length ? <Text color="textSecondary" style={styles.none}>Nowhere called “{search.trim()}”.</Text> : null}
         </ScrollView>
       </View>
-      <PillButton label={'Set ' + home + ' as home'} onPress={saveCountry} />
+      <PillButton label={'I’m from ' + home} onPress={saveCountry} />
     </Question>;
-    if (step === 'handle') return <Question title="Claim your @handle"
+    if (step === 'handle') return <Question title="Select a handle"
       description="Friends send to it instead of a long wallet address. It’s yours for good.">
       <Field prefix="@" placeholder="yourname" value={rawHandle} onChangeText={setRawHandle}
         autoCapitalize="none" autoCorrect={false} maxLength={21} accessibilityLabel="Your handle" />
       <Text variant="caption" color="textSecondary">3–20 letters, numbers or underscores.</Text>
       {/* A handle belongs to the account's wallet: a brand-new account waits the moment its
           wallets take to be created, instead of hearing the wallet "is not ready". */}
-      <PillButton label={walletsReady ? 'Claim @' + (wanted || 'handle') : 'Setting up your wallets…'}
+      <PillButton label={walletsReady ? 'Select @' + (wanted || 'handle') : 'Setting up your wallets…'}
         loading={busy} disabled={!HANDLE_RE.test(wanted) || !walletsReady} onPress={saveHandle} />
     </Question>;
     return <Question
@@ -207,7 +207,7 @@ function Passport({ name, home, handle, onName, onHome }: {
         <Image source={require('../../assets/images/icon.png')} style={styles.passportMark} />
       </View>
       <Line label="Name" value={name} onChange={onName} />
-      <Line label="Home" value={home ? (flag ? flag + '  ' : '') + home.name + ' · ' + home.currency : null} onChange={onHome} />
+      <Line label="From" value={home ? (flag ? flag + '  ' : '') + home.name + ' · ' + home.currency : null} onChange={onHome} />
       <Line label="Handle" value={handle ? '@' + handle : null} />
       <Text style={styles.mrz} numberOfLines={1} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         {machineLine(name, home?.code)}
