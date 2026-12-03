@@ -1,22 +1,30 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { AppState, Platform, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
+import { AppState, Platform, View, type DimensionValue, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
 
-import { Icon } from '@/components/ui/icon';
+import { Icon, type IconName } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { usePinKeyboard } from '@/security/pin-keyboard';
 import { keyAt, type KeyRect } from '@/security/pin-touch';
-import { colors, radii, spacing, themedStyles } from '@/theme';
+import { colors, fonts, radii, spacing, themedStyles } from '@/theme';
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'blank', '0', 'delete'] as const;
-// Taps between two keys go to the nearer one: the gap between keys is 10.
-const SLACK = 6;
+// Between keys and rows. Taps in a gap go to the nearer key.
+const GAP = 10;
+const SLACK = GAP / 2 + 1;
 
 // Digits stay in this mounted keypad only: never device storage, receipts or logs.
+// `screen`: a whole screen's keypad (the lock), the PIN boxes in the middle with `header` above them and
+// the keys along the bottom. `sheet` (default): compact, inside a sheet. `children` go under the PIN
+// boxes (a problem, a spinner), `footer` under the keys; `aside` fills the empty key left of 0.
 type Props = {
   onComplete: (pin: string) => void; disabled?: boolean; resetKey?: number; label?: string;
+  variant?: 'sheet' | 'screen'; header?: ReactNode; children?: ReactNode; footer?: ReactNode;
+  aside?: { icon: IconName; label: string; onPress: () => void };
 };
 export function PinPad(props: Props) { return <PinPadEntry key={props.resetKey ?? 0} {...props} />; }
-function PinPadEntry({ onComplete, disabled = false, label = 'Payment PIN' }: Props) {
+function PinPadEntry({
+  onComplete, disabled = false, label = 'Payment PIN', variant = 'sheet', header, children, footer, aside,
+}: Props) {
   const [digits, setDigits] = useState('');
   // Keys under a finger right now, by touch: each lights up until its finger lifts.
   const [down, setDown] = useState<Record<string, string>>({});
@@ -49,9 +57,10 @@ function PinPadEntry({ onComplete, disabled = false, label = 'Payment PIN' }: Pr
   // first one's view, so a handler per key would hear the wrong key).
   const land = (touch: string, x: number, y: number) => {
     const key = keyAt(rects.current, x, y, SLACK);
-    if (!key || key === 'blank') return;
+    if (!key || (key === 'blank' && !aside)) return;
     setDown((now) => ({ ...now, [touch]: key }));
-    press(key);
+    if (key === 'blank') aside?.onPress();
+    else press(key);
   };
   const lift = (touch: string) => setDown((now) => {
     if (!(touch in now)) return now;
@@ -88,52 +97,92 @@ function PinPadEntry({ onComplete, disabled = false, label = 'Payment PIN' }: Pr
     };
   }, []);
   const lit = new Set(Object.values(down));
+  const screen = variant === 'screen';
+  // Three keys a row with a gap between, sized from the keypad's width.
+  const [width, setWidth] = useState(0);
+  const keyWidth: DimensionValue = width ? (width - 2 * GAP) / 3 : '31%';
+  const keyHeight = screen ? 62 : 54;
 
+  const boxes = (
+    <View style={styles.boxes} accessible accessibilityLabel={label + ', ' + digits.length + ' of 4 digits entered'}>
+      {[0, 1, 2, 3].map((i) => <View key={i}
+        style={[styles.box, digits.length === i && !disabled && styles.boxNext, digits.length > i && styles.boxFilled]}>
+        {digits.length > i ? <View style={styles.dot} /> : null}
+      </View>)}
+    </View>
+  );
+  const keys = (
+    <View ref={keypad} style={[styles.keys, screen && styles.keysScreen]}
+      onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)}
+      // The keypad, not a key, is what every touch lands on: positions are then the keypad's own.
+      pointerEvents="box-only"
+      onTouchStart={Platform.OS === 'web' ? undefined : touchStart}
+      onTouchEnd={Platform.OS === 'web' ? undefined : touchEnd}
+      onTouchCancel={Platform.OS === 'web' ? undefined : touchEnd}>
+      {KEYS.map((key) => {
+        const size = { width: keyWidth, height: keyHeight };
+        if (key === 'blank' && !aside) return <View key={key} style={size} />;
+        const name = key === 'blank' ? aside!.label : key === 'delete' ? 'Delete PIN digit' : key;
+        return <View key={key} style={[styles.key, size, key === 'blank' || key === 'delete' ? styles.plain : null,
+            lit.has(key) && styles.pressed, disabled && styles.disabled]}
+          onLayout={(e: LayoutChangeEvent) => { rects.current[key] = e.nativeEvent.layout; }}
+          // Screen readers still see a button per key, and activate it.
+          accessible accessibilityRole="button" accessibilityState={{ disabled }} accessibilityLabel={name}
+          accessibilityActions={[{ name: 'activate' }]}
+          onAccessibilityAction={(e) => {
+            if (e.nativeEvent.actionName !== 'activate') return;
+            if (key === 'blank') aside?.onPress(); else press(key);
+          }}>
+          {key === 'delete' ? <Icon name="backspace-outline" size={24} color="textSecondary" />
+            : key === 'blank' ? <Icon name={aside!.icon} size={26} color="textSecondary" />
+            : <Text style={[styles.number, screen && styles.numberScreen]}>{key}</Text>}
+        </View>;
+      })}
+    </View>
+  );
+
+  if (screen) {
+    return (
+      <View style={styles.screen}>
+        <View style={styles.top}>
+          {header}
+          {boxes}
+          <View style={styles.below}>{children}</View>
+        </View>
+        {keys}
+        {footer}
+      </View>
+    );
+  }
   return (
     <View style={styles.pad}>
-      <View style={styles.dots} accessible accessibilityLabel={label + ', ' + digits.length + ' of 4 digits entered'}>
-        {[0, 1, 2, 3].map((i) => <View key={i} style={[styles.slot, digits.length > i && styles.slotFilled]}>
-          <View style={[styles.dot, digits.length > i && styles.dotFilled]} />
-        </View>)}
-      </View>
-      <View ref={keypad} style={styles.keys}
-        // The keypad, not a key, is what every touch lands on: positions are then the keypad's own.
-        pointerEvents="box-only"
-        onTouchStart={Platform.OS === 'web' ? undefined : touchStart}
-        onTouchEnd={Platform.OS === 'web' ? undefined : touchEnd}
-        onTouchCancel={Platform.OS === 'web' ? undefined : touchEnd}>
-        {KEYS.map((key) => key === 'blank'
-          ? <View key={key} style={styles.keySpace} />
-          : <View key={key}
-              onLayout={(e: LayoutChangeEvent) => { rects.current[key] = e.nativeEvent.layout; }}
-              // Screen readers still see a button per key, and activate it.
-              accessible accessibilityRole="button" accessibilityState={{ disabled }}
-              accessibilityLabel={key === 'delete' ? 'Delete PIN digit' : key}
-              accessibilityActions={[{ name: 'activate' }]}
-              onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === 'activate') press(key); }}
-              style={[styles.key, key === 'delete' && styles.deleteKey, lit.has(key) && styles.pressed, disabled && styles.disabled]}>
-              {key === 'delete' ? <Icon name="backspace-outline" size={23} color="textSecondary" />
-                : <Text variant="title" style={styles.number}>{key}</Text>}
-            </View>)}
-      </View>
+      {header}
+      {boxes}
+      {children}
+      {keys}
+      {footer}
     </View>
   );
 }
 const styles = themedStyles(() => ({
   pad: { alignItems: 'center', gap: 20, width: '100%' },
-  dots: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.md },
-  slot: { width: 50, height: 54, borderRadius: radii.md, backgroundColor: colors.bgTabBar,
-    borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
-  slotFilled: { backgroundColor: colors.accentPinkMuted, borderColor: colors.accentPinkTint },
-  dot: { width: 9, height: 9, borderRadius: radii.pill, backgroundColor: colors.textDisabled },
-  dotFilled: { backgroundColor: colors.accentPinkTint },
-  keys: { flexDirection: 'row', flexWrap: 'wrap', width: '100%', maxWidth: 288, justifyContent: 'space-between', rowGap: 10,
+  screen: { flex: 1, width: '100%', alignItems: 'center' },
+  top: { flex: 1, width: '100%', alignItems: 'center', justifyContent: 'center', gap: spacing.xl },
+  // Room for a line (a problem, a spinner) without the boxes jumping when it shows.
+  below: { minHeight: 24, alignItems: 'center', justifyContent: 'center' },
+  boxes: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12 },
+  box: { width: 54, height: 58, borderRadius: 16, backgroundColor: colors.bgTabBar,
+    borderWidth: 1.5, borderColor: 'transparent', alignItems: 'center', justifyContent: 'center' },
+  boxNext: { borderColor: colors.border },
+  boxFilled: { borderColor: colors.accentPink },
+  dot: { width: 12, height: 12, borderRadius: radii.pill, backgroundColor: colors.accentPink },
+  keys: { flexDirection: 'row', flexWrap: 'wrap', width: '100%', maxWidth: 300, gap: GAP,
     ...Platform.select({ web: { touchAction: 'manipulation', userSelect: 'none', cursor: 'pointer' } as object }) },
-  keySpace: { width: '30%', height: 54 },
-  key: { width: '30%', height: 54, alignItems: 'center', justifyContent: 'center', borderRadius: radii.md,
-    borderWidth: 1, borderColor: colors.border, backgroundColor: colors.bgTabBar },
-  deleteKey: { backgroundColor: 'transparent', borderColor: 'transparent' },
-  pressed: { backgroundColor: colors.accentPinkMuted, borderColor: colors.accentPinkTint },
-  number: { fontSize: 25, lineHeight: 32 },
+  keysScreen: { maxWidth: 420 },
+  key: { alignItems: 'center', justifyContent: 'center', borderRadius: 16, backgroundColor: colors.bgTabBar },
+  plain: { backgroundColor: 'transparent' },
+  pressed: { backgroundColor: colors.bgSurface },
+  number: { fontFamily: fonts.displaySemi, fontSize: 24, lineHeight: 30, color: colors.textPrimary },
+  numberScreen: { fontSize: 27, lineHeight: 34 },
   disabled: { opacity: 0.4 },
 }));

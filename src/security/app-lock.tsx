@@ -13,7 +13,7 @@ import {
   biometricsAsked, biometricsOn, biometry, enableBiometrics, markBiometricsAsked, unlockWithBiometrics, type Biometry,
 } from '@/security/biometrics';
 import { PinPad } from '@/security/pin-pad';
-import { colors, radii, spacing, themedStyles } from '@/theme';
+import { colors, spacing, themedStyles } from '@/theme';
 
 // Away this long and Atlas asks again; a quick trip (copying an address, a share sheet) doesn't.
 // A desktop browser tab gets longer: people switch tabs all day.
@@ -140,65 +140,57 @@ function LockScreen({ userId, handle, requirePin, onUnlock }: { userId: string; 
     onUnlock();
   };
 
+  // Hello and the PIN, little else: the keypad along the bottom, Face ID in its empty key, signing out
+  // underneath.
+  const greeting = handle ? `Welcome, ${handle}` : 'Welcome back';
   return (
     // The Android back button can't dismiss it.
     <Modal visible animationType="none" onRequestClose={() => {}} statusBarTranslucent>
-      <View style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-          <View style={styles.wrap}>
-            <View style={styles.wordmark}>
-              <Image source={require('../../assets/images/icon.png')} style={styles.logo} accessibilityLabel="Atlas" />
-              <Text variant="title" style={styles.atlas}>atlas<Text variant="title" color="accentPink">.</Text></Text>
+      <View style={[styles.screen, { paddingTop: insets.top + spacing.lg, paddingBottom: insets.bottom + spacing.sm }]}>
+        {offer ? (
+          <ScrollView contentContainerStyle={styles.scroll}>
+            <View style={styles.card}>
+              <View style={styles.brand}><Icon name={offer.icon} size={30} color="accentPinkTint" /></View>
+              <Text variant="title" style={styles.title}>{`Open Atlas with ${offer.label}?`}</Text>
+              <Text color="textSecondary" style={styles.description}>
+                {`Next time, ${offer.label} opens Atlas. Your PIN still approves payments, and it always works too.`}
+              </Text>
+              <PillButton label={`Use ${offer.label}`} icon={offer.icon} loading={checking} onPress={turnOn} style={styles.button} />
+              <PillButton label="Not now" tone="secondary" disabled={checking} style={styles.button}
+                onPress={() => { markBiometricsAsked(userId); onUnlock(); }} />
             </View>
-            {offer ? (
-              <View style={styles.card}>
-                <View style={styles.brand}><Icon name={offer.icon} size={30} color="accentPinkTint" /></View>
-                <Text variant="title" style={styles.title}>{`Open Atlas with ${offer.label}?`}</Text>
-                <Text color="textSecondary" style={styles.description}>
-                  {`Next time, ${offer.label} opens Atlas. Your PIN still approves payments, and it always works too.`}
-                </Text>
-                <PillButton label={`Use ${offer.label}`} icon={offer.icon} loading={checking} onPress={turnOn} style={styles.button} />
-                <PillButton label="Not now" tone="secondary" disabled={checking} style={styles.button}
-                  onPress={() => { markBiometricsAsked(userId); onUnlock(); }} />
-              </View>
-            ) : (
-              <View style={styles.card}>
-                <View style={styles.intro}>
-                  <Text variant="title" style={styles.title}>{handle ? `Welcome back, @${handle}` : 'Welcome back'}</Text>
-                  <Text color="textSecondary" style={styles.description}>Enter your PIN to open Atlas.</Text>
-                </View>
-                <PinPad label="Atlas PIN" resetKey={reset} disabled={checking} onComplete={verify} />
-                {checking ? <ActivityIndicator color={colors.accentPink} /> : null}
-                {problem ? <Text color="danger" style={styles.center} accessibilityRole="alert">{problem}</Text> : null}
-                {on && bio ? (
-                  <PillButton label={`Use ${bio.label}`} icon={bio.icon} tone="secondary" disabled={checking} onPress={tryBiometrics} style={styles.button} />
-                ) : null}
-                <Pressable style={styles.link} disabled={checking} onPress={logout} accessibilityRole="button">
-                  <Text variant="label" color="textSecondary">Not you? Sign out</Text>
-                </Pressable>
-              </View>
-            )}
-          </View>
-        </ScrollView>
+          </ScrollView>
+        ) : (
+          <PinPad variant="screen" label="Atlas PIN" resetKey={reset} disabled={checking} onComplete={verify}
+            aside={on && bio ? { icon: bio.icon, label: `Use ${bio.label}`, onPress: () => { if (!checking) void tryBiometrics(); } } : undefined}
+            header={<>
+              <Image source={require('../../assets/images/icon.png')} style={styles.logo} accessibilityLabel="Atlas" />
+              <Text variant="title" style={styles.title} numberOfLines={1} adjustsFontSizeToFit>{greeting}</Text>
+            </>}
+            footer={
+              <Pressable style={styles.link} disabled={checking} onPress={logout} accessibilityRole="button">
+                <Text variant="label" color="textSecondary">Not you? Sign out</Text>
+              </Pressable>
+            }>
+            {checking ? <ActivityIndicator color={colors.accentPink} />
+              : problem ? <Text color="danger" variant="caption" style={styles.center} accessibilityRole="alert">{problem}</Text> : null}
+          </PinPad>
+        )}
       </View>
     </Modal>
   );
 }
 
 const styles = themedStyles(() => ({
-  screen: { flex: 1, backgroundColor: colors.bgBase },
-  scroll: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: spacing.xl, paddingVertical: spacing.lg },
-  wrap: { width: '100%', maxWidth: 440, alignSelf: 'center', gap: spacing.xxl, alignItems: 'center' },
-  wordmark: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  logo: { width: 40, height: 40, borderRadius: radii.sm },
-  atlas: { fontSize: 28, lineHeight: 34 },
-  card: { width: '100%', gap: 20, alignItems: 'center' },
-  intro: { alignItems: 'center', gap: spacing.sm },
+  screen: { flex: 1, backgroundColor: colors.bgBase, paddingHorizontal: spacing.lg },
+  scroll: { flexGrow: 1, justifyContent: 'center', paddingVertical: spacing.lg },
+  card: { width: '100%', maxWidth: 440, alignSelf: 'center', gap: 20, alignItems: 'center' },
+  logo: { width: 48, height: 48, borderRadius: 14 },
   brand: { width: 56, height: 56, borderRadius: 20, backgroundColor: colors.accentPinkMuted,
     alignItems: 'center', justifyContent: 'center' },
   title: { textAlign: 'center', fontSize: 26, lineHeight: 32 },
   description: { textAlign: 'center', maxWidth: 310 },
-  center: { textAlign: 'center' },
+  center: { textAlign: 'center', maxWidth: 320 },
   button: { alignSelf: 'stretch' },
-  link: { alignSelf: 'center', minHeight: 44, paddingHorizontal: spacing.md, justifyContent: 'center' },
+  link: { alignSelf: 'center', minHeight: 44, marginTop: spacing.sm, paddingHorizontal: spacing.md, justifyContent: 'center' },
 }));
