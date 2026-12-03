@@ -22,7 +22,7 @@ export function assetCaption(asset: MarketAsset) {
   return `Trade ${asset.symbol} on Atlas. ${asset.name} is trading at ${formatPrice(asset.price)}.\nClick the link below to explore and trade.`;
 }
 const KINDS: Record<string, string> = { cash: 'Cash', crypto: 'Crypto', meme: 'Meme', stock: 'Stock' };
-const CHAINS: Record<string, string> = { solana: 'Solana', base: 'Base', robinhood: 'Robinhood', hood: 'Robinhood', near: 'NEAR', sui: 'Sui', monad: 'Monad', hyperliquid: 'Hyperliquid' };
+const CHAINS: Record<string, string> = { solana: 'Solana', base: 'Base', near: 'NEAR', sui: 'Sui', monad: 'Monad', hyperliquid: 'Hyperliquid' };
 // The line under the name: the ticker, or what the coin is when its name is only the ticker again.
 function assetLine(asset: MarketAsset) {
   if (asset.name.trim().toUpperCase() !== asset.symbol.trim().toUpperCase()) return asset.symbol;
