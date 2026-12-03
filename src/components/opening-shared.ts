@@ -1,13 +1,12 @@
+import { useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
 
-export const OPENING = require('../../assets/videos/atlas-opening.mp4');
-// The video's own background, so its edges never show against the screen.
+// The opening's dark and the brand pink, as the logo animation was made in.
 export const OPENING_BACKGROUND = '#100A0F';
-// The clip runs 5.8 s. A video that never starts or stalls still lets the app through.
-export const LONGEST_MS = 8_000;
-// A browser that refuses to autoplay leaves the clip on its first frame (plain dark): go in instead.
-export const START_MS = 2_000;
-export const FADE_MS = 250;
+export const OPENING_PINK = '#FF3D87';
+// The animation runs about 5.4 s. Whatever happens, the app is let through by LONGEST_MS.
+export const LONGEST_MS = 7_000;
+export const FADE_MS = 200;
 
 // Pages someone opens from a shared link go straight to what they came for.
 export const PUBLIC_PAGE = /^\/(install|claim|invite|asset|a)(\/|$)/;
@@ -27,4 +26,25 @@ export function opensWithAnimation() {
   if (typeof window === 'undefined') return false;
   const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   return (decided = standaloneWebApp() && !reduced && !PUBLIC_PAGE.test(window.location.pathname));
+}
+
+// Whether the opening is still on screen. The PIN lock waits for it: it's a modal, so shown earlier it
+// sat above the animation and the animation only played after the PIN.
+let playing: boolean | null = null;
+const listeners = new Set<() => void>();
+function openingPlaying() {
+  if (playing === null) playing = opensWithAnimation();
+  return playing;
+}
+export function finishOpening() {
+  if (playing === false) return;
+  playing = false;
+  listeners.forEach((listener) => listener());
+}
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+export function useOpeningPlaying() {
+  return useSyncExternalStore(subscribe, openingPlaying, () => false);
 }
