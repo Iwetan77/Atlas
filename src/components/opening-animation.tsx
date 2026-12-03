@@ -26,6 +26,17 @@ const RING_PATH = `M${RING.cx} ${RING.cy - RING.ry} A${RING.rx} ${RING.ry} 0 1 1
 const FRONT_PATH = `M${RING.cx + RING.rx} ${RING.cy} A${RING.rx} ${RING.ry} 0 0 1 ${RING.cx - RING.rx} ${RING.cy}`;
 const RING_LENGTH = Math.PI * (3 * (RING.rx + RING.ry) - Math.sqrt((3 * RING.rx + RING.ry) * (RING.rx + 3 * RING.ry)));
 const TILT = `rotate(${RING.tilt} ${RING.cx} ${RING.cy})`;
+// How far the ring's front, with its gap, reaches from the logo's centre (the flood's centre too), in
+// the drawing's units: the pink flood has to cover this before the gap can turn pink.
+const GAP_REACH = (() => {
+  const tilt = (RING.tilt * Math.PI) / 180, ox = VIEW.x + VIEW.width / 2, oy = VIEW.y + VIEW.height / 2;
+  let far = 0;
+  for (let i = 0; i <= 180; i++) {
+    const theta = (i * Math.PI) / 180, x = RING.rx * Math.cos(theta), y = RING.ry * Math.sin(theta);
+    far = Math.max(far, Math.hypot(RING.cx + x * Math.cos(tilt) - y * Math.sin(tilt) - ox, RING.cy + x * Math.sin(tilt) + y * Math.cos(tilt) - oy));
+  }
+  return far + RING.width / 2 + RING.gap;
+})();
 
 // The timeline (ms), as in the original: the ring draws itself and its moon appears, the planet pops in,
 // pink floods out from it, the logo moves aside for "atlas" letter by letter, then everything folds
@@ -111,12 +122,23 @@ export function OpeningAnimation({ onDone }: { onDone: () => void }) {
   const planetProps = useAnimatedProps(() => ({ r: PLANET.r * seg(t.value, T.planetFrom, T.planetTo, pop) }));
   // The ring's front only exists once there's a planet to pass in front of.
   const frontProps = useAnimatedProps(() => ({ opacity: seg(t.value, T.planetFrom, T.planetFrom + 120) }));
-  // Its gap is the background's colour: dark, then pink once the flood has passed the planet.
-  const pinkGapProps = useAnimatedProps(() => ({ opacity: seg(t.value, T.floodFrom, T.floodFrom + 90) }));
+  // Its gap is the background's colour: dark, then pink in the frame the flood covers all of it. Faded
+  // in over time instead, it showed as a pink arc beyond the flood whenever a frame came early, and the
+  // dark gap left under the pink one drew a dark edge along it.
+  const gapReach = (GAP_REACH * logoW) / VIEW.width;
+  const covered = (now: number) => {
+    'worklet';
+    return now >= T.floodTo || reach * seg(now, T.floodFrom, T.floodTo, out) >= gapReach;
+  };
+  const darkGapProps = useAnimatedProps(() => ({
+    opacity: covered(t.value) ? 0 : seg(t.value, T.planetFrom, T.planetFrom + 120),
+  }));
+  const pinkGapProps = useAnimatedProps(() => ({ opacity: covered(t.value) ? 1 : 0 }));
 
   const flood = useAnimatedStyle(() => {
     const grow = seg(t.value, T.floodFrom, T.floodTo, out);
-    return { opacity: t.value >= T.floodTo ? 0 : 1, transform: [{ scale: grow }] };
+    // Not drawn at all until it grows: a huge circle at scale 0 can still leave a pink speck.
+    return { opacity: grow > 0 && t.value < T.floodTo ? 1 : 0, transform: [{ scale: grow }] };
   });
   // The pink screen after the flood, folding into the app icon's tile, which then shrinks away.
   const panel = useAnimatedStyle(() => {
@@ -164,7 +186,7 @@ export function OpeningAnimation({ onDone }: { onDone: () => void }) {
               </G>
               <AnimatedCircle cx={PLANET.cx} cy={PLANET.cy} fill="#fff" animatedProps={planetProps} />
               <G transform={TILT}>
-                <AnimatedPath d={FRONT_PATH} fill="none" stroke={OPENING_BACKGROUND} strokeWidth={RING.width + 2 * RING.gap} animatedProps={frontProps} />
+                <AnimatedPath d={FRONT_PATH} fill="none" stroke={OPENING_BACKGROUND} strokeWidth={RING.width + 2 * RING.gap} animatedProps={darkGapProps} />
                 <AnimatedPath d={FRONT_PATH} fill="none" stroke={OPENING_PINK} strokeWidth={RING.width + 2 * RING.gap} animatedProps={pinkGapProps} />
                 <AnimatedPath d={FRONT_PATH} fill="none" stroke="#fff" strokeWidth={RING.width} animatedProps={frontProps} />
               </G>
