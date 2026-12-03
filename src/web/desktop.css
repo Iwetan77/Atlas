@@ -226,3 +226,5 @@ html, body, #root { height:100%; }
 .atlas-route-page.is-desktop[data-route="/sign-in-email"] { background:radial-gradient(ellipse at 75% 25%,color-mix(in srgb,var(--atlas-pink) 7%,transparent),transparent 60%); }
 
 .atlas-shell.is-mobile .atlas-install-page { padding-top:max(22px,env(safe-area-inset-top)); padding-bottom:max(45px,env(safe-area-inset-bottom)); }
+/* A window over the page (navigation/popups): the page behind it blurs. */
+[data-vaul-overlay] { backdrop-filter:blur(14px) saturate(1.1); }
