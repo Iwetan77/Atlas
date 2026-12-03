@@ -23,6 +23,8 @@ import { pendingClaimPath } from '@/funding/claim-continuation';
 import { ConfirmProvider } from '@/signing/confirm';
 import { colors, subscribeTheme, themeName, type ThemeName } from '@/theme';
 import { WebShell } from '@/components/web/shell';
+import { isPopupScreen, popupOptions } from '@/navigation/popups';
+import { useDesktop } from '@/web/use-desktop';
 import { useKeyboardScroll } from '@/web/use-keyboard-scroll';
 import { usePageAppearance } from '@/web/use-page-appearance';
 
@@ -148,6 +150,8 @@ function RootStack() {
   }, [authenticated, pathname]);
 
   const [signedIn, setSignedIn] = useState(authenticated);
+  // On a laptop, task screens open as a window over the page (see navigation/popups).
+  const desktop = useDesktop();
   const [waited, setWaited] = useState(!startedWithSession());
   if (ready && !initError && !started) setStarted(true);
   if (ready && !initError && authenticated && !signedIn) setSignedIn(true);
@@ -187,7 +191,10 @@ function RootStack() {
   if (!showStack) return <StartupStatus error={initError} />;
 
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bgBase } }}>
+    <Stack screenOptions={({ route }) => ({
+      headerShown: false, contentStyle: { backgroundColor: colors.bgBase },
+      ...(desktop && isPopupScreen(route.name) ? popupOptions() : null),
+    })}>
       <Stack.Protected guard={signedIn}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="deposit" />
