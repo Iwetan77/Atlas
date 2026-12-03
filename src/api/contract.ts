@@ -47,8 +47,7 @@ export type IntentKind =
 // 'fund': money is moving to the venue first (perps margin into Hyperliquid, usually seconds).
 // 'sign': a two-step plan's second transaction is ready (GET /v1/intents/{id}/next → { transactions });
 // the app signs it without asking again, because the user confirmed the whole action once.
-// 'refund': a Robinhood trade Relay refunded there, on its way back to the trading balance.
-export type IntentStage = 'discover' | 'validate' | 'fund' | 'sign' | 'execute' | 'settle' | 'refund';
+export type IntentStage = 'discover' | 'validate' | 'fund' | 'sign' | 'execute' | 'settle';
 
 // A transaction the user's embedded wallet must sign. The engine builds it; the app never does.
 export type TypedData = {
@@ -67,9 +66,9 @@ export type UnsignedTx =
 
   | {
       // EVM chains the embedded wallet signs on. Base is the default; Ethereum covers L1 legs (e.g.
-      // bridging); Monad is where MON is sold from; Robinhood Chain is where its coins are sold from.
-      chain: 'base' | 'ethereum' | 'monad' | 'polygon' | 'robinhood';
-      // The exact network: 8453 Base, 1 Ethereum, 143 Monad, 4663 Robinhood Chain. Required: the app refuses a plan for a
+      // bridging); Monad is where MON is sold from.
+      chain: 'base' | 'ethereum' | 'monad' | 'polygon';
+      // The exact network: 8453 Base, 1 Ethereum, 143 Monad, 137 Polygon. Required: the app refuses a plan for a
       // network it doesn't sign on rather than guessing.
       chainId: number;
       to: `0x${string}`;
