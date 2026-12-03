@@ -126,8 +126,11 @@ function PinPadEntry({
         return <View key={key} style={[styles.key, size, key === 'blank' || key === 'delete' ? styles.plain : null,
             lit.has(key) && styles.pressed, disabled && styles.disabled]}
           onLayout={(e: LayoutChangeEvent) => { rects.current[key] = e.nativeEvent.layout; }}
-          // Screen readers still see a button per key, and activate it.
+          // Screen readers still see a button per key, and activate it. On the web a key never takes focus:
+          // the lock screen's modal focused its first button, the 1, and the browser ringed it in blue.
+          // A keyboard types digits straight in (usePinKeyboard).
           accessible accessibilityRole="button" accessibilityState={{ disabled }} accessibilityLabel={name}
+          focusable={Platform.OS !== 'web'}
           accessibilityActions={[{ name: 'activate' }]}
           onAccessibilityAction={(e) => {
             if (e.nativeEvent.actionName !== 'activate') return;
@@ -177,9 +180,11 @@ const styles = themedStyles(() => ({
   boxFilled: { borderColor: colors.accentPink },
   dot: { width: 12, height: 12, borderRadius: radii.pill, backgroundColor: colors.accentPink },
   keys: { flexDirection: 'row', flexWrap: 'wrap', width: '100%', maxWidth: 300, gap: GAP,
-    ...Platform.select({ web: { touchAction: 'manipulation', userSelect: 'none', cursor: 'pointer' } as object }) },
+    ...Platform.select({ web: { touchAction: 'manipulation', userSelect: 'none', cursor: 'pointer', outlineStyle: 'none',
+      WebkitTapHighlightColor: 'transparent' } as object }) },
   keysScreen: { maxWidth: 420 },
-  key: { alignItems: 'center', justifyContent: 'center', borderRadius: 16, backgroundColor: colors.bgTabBar },
+  key: { alignItems: 'center', justifyContent: 'center', borderRadius: 16, backgroundColor: colors.bgTabBar,
+    ...Platform.select({ web: { outlineStyle: 'none', WebkitTapHighlightColor: 'transparent' } as object }) },
   plain: { backgroundColor: 'transparent' },
   pressed: { backgroundColor: colors.bgSurface },
   number: { fontFamily: fonts.displaySemi, fontSize: 24, lineHeight: 30, color: colors.textPrimary },
