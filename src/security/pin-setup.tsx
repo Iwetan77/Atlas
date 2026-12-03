@@ -7,11 +7,12 @@ import { setPin } from '@/api/pin';
 import { claimHandle, HANDLE_RE, normaliseHandle } from '@/api/send';
 import { errorMessage, useAtlasAuth } from '@/auth/context';
 import { Field } from '@/components/ui/field';
+import { Flag } from '@/components/ui/flag';
 import { Icon } from '@/components/ui/icon';
 import { PillButton } from '@/components/ui/pill-button';
 import { useAndroidKeyboardRoom } from '@/components/ui/screen-base';
 import { Text } from '@/components/ui/text';
-import { COUNTRIES, countryName, currencyFor, CURRENCY_NAMES, flagOf, guessCountry } from '@/onboarding/countries';
+import { COUNTRIES, countryName, currencyFor, CURRENCY_NAMES, guessCountry } from '@/onboarding/countries';
 import { PinPad } from '@/security/pin-pad';
 import { useSettings } from '@/settings/context';
 import { colors, fonts, radii, spacing, themedStyles } from '@/theme';
@@ -33,7 +34,8 @@ export function PinSetup({ handle: initialHandle, displayName = null, onDone, ch
   const [first, setFirst] = useState(() => displayName?.split(' ')[0] ?? '');
   const [last, setLast] = useState(() => displayName?.split(' ').slice(1).join(' ') ?? '');
   const [named, setNamed] = useState(!!displayName);
-  const [country, setCountry] = useState(() => settings.country ?? guessCountry());
+  // Where the device seems to be, or nothing yet: never a country picked for everyone.
+  const [country, setCountry] = useState<string | null>(() => settings.country ?? guessCountry());
   const [placed, setPlaced] = useState(!!settings.country);
   const [search, setSearch] = useState('');
   const [rawHandle, setRawHandle] = useState('');
@@ -58,6 +60,7 @@ export function PinSetup({ handle: initialHandle, displayName = null, onDone, ch
     setName(full); setNamed(true); setProblem(null);
   };
   const saveCountry = () => {
+    if (!country) return;
     settings.update({ country, displayCurrency: currencyFor(country) });
     setPlaced(true); setSearch(''); setProblem(null);
   };
@@ -92,8 +95,8 @@ export function PinSetup({ handle: initialHandle, displayName = null, onDone, ch
     if (query) return matches;
     return [...matches.filter(([code]) => code === country), ...matches.filter(([code]) => code !== country)];
   }, [search, country]);
-  const currency = currencyFor(country);
-  const home = countryName(country) ?? country;
+  const currency = country ? currencyFor(country) : null;
+  const home = country ? countryName(country) ?? country : null;
 
   const question = (): ReactNode => {
     if (step === 'name') return <Question title="What should we call you?"
@@ -107,17 +110,17 @@ export function PinSetup({ handle: initialHandle, displayName = null, onDone, ch
       <PillButton label="Continue" disabled={!first.trim()} onPress={saveName} />
     </Question>;
     if (step === 'country') return <Question title="Where are you from?"
-      description={`Atlas shows your money in your own currency: ${CURRENCY_NAMES[currency]} for ${home}.`}>
+      description={currency && home ? `Atlas shows your money in your own currency: ${CURRENCY_NAMES[currency]} for ${home}.`
+        : 'Atlas shows your money in your own currency.'}>
       <Field prefix={<Icon name="search" size={17} color="textDisabled" />} placeholder="Search" value={search}
         onChangeText={setSearch} clearable autoCorrect={false} accessibilityLabel="Search countries" style={styles.input} />
       <View style={styles.list}>
         <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled" contentContainerStyle={styles.listContent}>
           {found.map(([code, label]) => {
             const chosen = code === country;
-            const flag = flagOf(code);
             return <Pressable key={code} onPress={() => setCountry(code)} accessibilityRole="radio" accessibilityState={{ checked: chosen }}
               accessibilityLabel={label} style={({ pressed }) => [styles.place, chosen && styles.placeChosen, pressed && !chosen && styles.placePressed]}>
-              {flag ? <Text style={styles.flag}>{flag}</Text> : <Text variant="label" color="textSecondary" style={styles.code}>{code}</Text>}
+              <Flag code={code} size={20} />
               <Text style={styles.placeName} numberOfLines={1}>{label}</Text>
               {chosen ? <View style={styles.tick}><Icon name="checkmark" size={14} color="textOnAccent" /></View> : null}
             </Pressable>;
@@ -125,7 +128,7 @@ export function PinSetup({ handle: initialHandle, displayName = null, onDone, ch
           {!found.length ? <Text color="textSecondary" style={styles.none}>Nowhere called “{search.trim()}”.</Text> : null}
         </ScrollView>
       </View>
-      <PillButton label={'I’m from ' + home} onPress={saveCountry} />
+      <PillButton label={home ? 'I’m from ' + home : 'Choose your country'} disabled={!country} onPress={saveCountry} />
     </Question>;
     if (step === 'handle') return <Question title="Select a handle"
       description="Friends send to it instead of a long wallet address. It’s yours for good.">
@@ -166,7 +169,7 @@ export function PinSetup({ handle: initialHandle, displayName = null, onDone, ch
             </View>}
           </View>
           {change ? null : <Passport
-            name={named ? name : null} home={placed ? { code: country, name: home, currency } : null} handle={handle}
+            name={named ? name : null} home={placed && country && home && currency ? { code: country, name: home, currency } : null} handle={handle}
             onName={!handle && named && !busy ? () => setNamed(false) : undefined}
             onHome={placed && !busy ? () => setPlaced(false) : undefined} />}
           {question()}
@@ -198,7 +201,6 @@ function Passport({ name, home, handle, onName, onHome }: {
   name: string | null; home: { code: string; name: string; currency: string } | null; handle: string | null;
   onName?: () => void; onHome?: () => void;
 }) {
-  const flag = home ? flagOf(home.code) : null;
   return (
     <View style={styles.passport}>
       <PassportWash />
@@ -207,7 +209,7 @@ function Passport({ name, home, handle, onName, onHome }: {
         <Image source={require('../../assets/images/icon.png')} style={styles.passportMark} />
       </View>
       <Line label="Name" value={name} onChange={onName} />
-      <Line label="From" value={home ? (flag ? flag + '  ' : '') + home.name + ' · ' + home.currency : null} onChange={onHome} />
+      <Line label="From" lead={home ? <Flag code={home.code} size={17} /> : null} value={home ? home.name + ' · ' + home.currency : null} onChange={onHome} />
       <Line label="Handle" value={handle ? '@' + handle : null} />
       <Text style={styles.mrz} numberOfLines={1} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         {machineLine(name, home?.code)}
@@ -216,9 +218,10 @@ function Passport({ name, home, handle, onName, onHome }: {
   );
 }
 
-function Line({ label, value, onChange }: { label: string; value: string | null; onChange?: () => void }) {
+function Line({ label, lead, value, onChange }: { label: string; lead?: ReactNode; value: string | null; onChange?: () => void }) {
   const body = <>
     <Text variant="overline" color="textDisabled" style={styles.lineLabel}>{label}</Text>
+    {value ? lead : null}
     {value ? <Text variant="bodyStrong" numberOfLines={1} style={styles.lineValue}>{value}</Text> : <View style={styles.blank} />}
     {onChange ? <Icon name="create-outline" size={16} color="textDisabled" /> : null}
   </>;
@@ -308,8 +311,6 @@ const styles = themedStyles(() => ({
     ...Platform.select({ web: { cursor: 'pointer' } as object }) },
   placeChosen: { backgroundColor: colors.accentPinkMuted },
   placePressed: { backgroundColor: colors.bgTabBar },
-  flag: { fontSize: 20, lineHeight: 24, width: 26 },
-  code: { width: 26, letterSpacing: 0.5 },
   placeName: { flex: 1 },
   tick: { width: 22, height: 22, borderRadius: radii.pill, backgroundColor: colors.accentPink, alignItems: 'center', justifyContent: 'center' },
   none: { padding: spacing.lg, textAlign: 'center' },
