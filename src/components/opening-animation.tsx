@@ -2,7 +2,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, type LayoutChangeEvent, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { Easing, type SharedValue, useAnimatedProps, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import Svg, { Circle, G, Path } from 'react-native-svg';
+import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { coverStatusBar, finishOpening, FADE_MS, LONGEST_MS, OPENING_BACKGROUND, OPENING_PINK } from './opening-shared';
@@ -66,9 +66,14 @@ const pop = Easing.out(Easing.back(1.8));
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+const AnimatedRect = Animated.createAnimatedComponent(Rect);
 
 export function OpeningAnimation({ onDone }: { onDone: () => void }) {
-  const { width: W, height: H } = useWindowDimensions();
+  // Sized to the opening itself as laid out (on an iPhone Home Screen app the page can be taller than
+  // the window it reports); the window until then.
+  const screen = useWindowDimensions();
+  const [box, setBox] = useState<{ width: number; height: number } | null>(null);
+  const W = box?.width ?? screen.width, H = box?.height ?? screen.height;
   const t = useSharedValue(0);
   const fade = useSharedValue(1);
   const [leaving, setLeaving] = useState(false);
@@ -135,21 +140,22 @@ export function OpeningAnimation({ onDone }: { onDone: () => void }) {
   }));
   const pinkGapProps = useAnimatedProps(() => ({ opacity: covered(t.value) ? 1 : 0 }));
 
-  const flood = useAnimatedStyle(() => {
+  // The pink flood, and then the pink screen folding into the app icon's tile, which shrinks away: shapes
+  // in one drawing the size of the screen. As boxes resized every frame, Safari on iPhone sometimes left
+  // an edge of an earlier frame behind (a faint pink line under the tile); a drawing repaints whole.
+  const floodProps = useAnimatedProps(() => {
     const grow = seg(t.value, T.floodFrom, T.floodTo, out);
-    // Not drawn at all until it grows: a huge circle at scale 0 can still leave a pink speck.
-    return { opacity: grow > 0 && t.value < T.floodTo ? 1 : 0, transform: [{ scale: grow }] };
+    // Not drawn at all until it grows.
+    return { r: reach * grow, opacity: grow > 0 && t.value < T.floodTo ? 1 : 0 };
   });
-  // The pink screen after the flood, folding into the app icon's tile, which then shrinks away.
-  const panel = useAnimatedStyle(() => {
+  const panelProps = useAnimatedProps(() => {
     const fold = seg(t.value, T.foldFrom, T.foldTo, inOut);
     const shrink = seg(t.value, T.shrinkFrom, T.shrinkTo, Easing.in(Easing.cubic));
+    const width = mix(W, tile, fold) * (1 - shrink), height = mix(H, tile, fold) * (1 - shrink);
+    const corner = mix(0, tile * 0.225, fold) * (1 - shrink);
     return {
+      x: (W - width) / 2, y: (H - height) / 2, width, height, rx: corner, ry: corner,
       opacity: t.value >= T.floodTo ? 1 - shrink : 0,
-      width: mix(W, tile, fold),
-      height: mix(H, tile, fold),
-      borderRadius: mix(0, tile * 0.225, fold),
-      transform: [{ scale: 1 - shrink }],
     };
   });
   const logo = useAnimatedStyle(() => {
@@ -168,15 +174,17 @@ export function OpeningAnimation({ onDone }: { onDone: () => void }) {
   const all = useAnimatedStyle(() => ({ opacity: fade.value }));
 
   return (
-    <Animated.View style={[StyleSheet.absoluteFill, styles.overlay, all]} pointerEvents={leaving ? 'none' : 'auto'}>
+    <Animated.View style={[StyleSheet.absoluteFill, styles.overlay, all]} pointerEvents={leaving ? 'none' : 'auto'}
+      onLayout={(e: LayoutChangeEvent) => {
+        const { width, height } = e.nativeEvent.layout;
+        if (width > 0 && height > 0) setBox({ width, height });
+      }}>
       <StatusBar style="light" />
       <Pressable style={StyleSheet.absoluteFill} onPress={leave} accessibilityRole="button" accessibilityLabel="Skip the opening animation">
-        <View style={styles.center} pointerEvents="none">
-          <Animated.View style={[styles.round, { width: reach * 2, height: reach * 2, borderRadius: reach }, flood]} />
-        </View>
-        <View style={styles.center} pointerEvents="none">
-          <Animated.View style={[styles.pink, panel]} />
-        </View>
+        <Svg width={W} height={H} style={StyleSheet.absoluteFill} pointerEvents="none">
+          <AnimatedCircle cx={W / 2} cy={H / 2} fill={OPENING_PINK} animatedProps={floodProps} />
+          <AnimatedRect fill={OPENING_PINK} animatedProps={panelProps} />
+        </Svg>
         <View style={styles.center} pointerEvents="none">
           <Animated.View style={[{ width: logoW, height: logoH }, logo]}>
             <Svg width={logoW} height={logoH} viewBox={`${VIEW.x} ${VIEW.y} ${VIEW.width} ${VIEW.height}`}>
@@ -219,8 +227,6 @@ function Letter({ letter, index, t, size }: { letter: string; index: number; t: 
 const styles = StyleSheet.create({
   overlay: { zIndex: 1000, backgroundColor: OPENING_BACKGROUND, overflow: 'hidden' },
   center: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center' },
-  round: { backgroundColor: OPENING_PINK },
-  pink: { backgroundColor: OPENING_PINK },
   word: { flexDirection: 'row', alignItems: 'center' },
   letter: { color: '#fff', fontFamily: 'Inter_600SemiBold', letterSpacing: -0.5 },
 });
