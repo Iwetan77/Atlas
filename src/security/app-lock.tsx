@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { unlockWithPin } from '@/api/pin';
 import { errorMessage, useAtlasAuth } from '@/auth/context';
 import { startedWithSession } from '@/auth/device-session';
+import { useOpeningPlaying } from '@/components/opening-shared';
 import { Icon } from '@/components/ui/icon';
 import { PillButton } from '@/components/ui/pill-button';
 import { Text } from '@/components/ui/text';
@@ -72,10 +73,13 @@ export function AppLock({ active, startLocked = true, userId, handle, children }
     return () => subscription.remove();
   }, []);
   const unlock = useCallback(() => { unlockedFor = userId; setRequirePin(false); setLocked(false); }, [userId]);
+  const opening = useOpeningPlaying();
   return (
     <>
+      {/* While the opening plays nothing is shown here, not even the lock: it's a modal, and shown
+          now it would sit above the animation (and ask for Face ID) before the app has opened. */}
       {active && locked && userId
-        ? <LockScreen userId={userId} handle={handle} requirePin={requirePin} onUnlock={unlock} />
+        ? (opening ? null : <LockScreen userId={userId} handle={handle} requirePin={requirePin} onUnlock={unlock} />)
         : children}
     </>
   );

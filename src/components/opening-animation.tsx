@@ -1,84 +1,201 @@
 import { StatusBar } from 'expo-status-bar';
-import { useVideoPlayer, VideoView } from 'expo-video';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Platform, Pressable, StyleSheet, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, type LayoutChangeEvent, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import Animated, { Easing, type SharedValue, useAnimatedProps, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Svg, { Circle, G, Path } from 'react-native-svg';
+import { scheduleOnRN } from 'react-native-worklets';
 
-import { FADE_MS, LONGEST_MS, OPENING, OPENING_BACKGROUND as OPENING_BACKGROUND_COLOR, START_MS } from './opening-shared';
+import { finishOpening, FADE_MS, LONGEST_MS, OPENING_BACKGROUND, OPENING_PINK } from './opening-shared';
 
 export { OPENING_BACKGROUND, opensWithAnimation } from './opening-shared';
-// The Atlas logo animation, played over the app while it starts underneath. A tap skips it.
+
+// The Atlas logo, drawn: a planet, its tilted ring (behind it at the top, in front at the bottom, with
+// a gap in the background colour where it crosses), and a moon on the ring. Measured against the
+// original clip's frames, so it looks the same, sharp at any size.
+const VIEW = { x: 24, y: 36, width: 552, height: 310 };
+const PLANET = { cx: 297, cy: 191, r: 146 };
+const RING = { cx: 300, cy: 184, rx: 268, ry: 90, tilt: 18, width: 22, gap: 12 };
+const MOON_R = 36;
+const MOON = (() => {
+  const theta = (-36 * Math.PI) / 180, tilt = (RING.tilt * Math.PI) / 180;
+  const x = RING.rx * Math.cos(theta), y = RING.ry * Math.sin(theta);
+  return { cx: RING.cx + x * Math.cos(tilt) - y * Math.sin(tilt), cy: RING.cy + x * Math.sin(tilt) + y * Math.cos(tilt) };
+})();
+// The whole ring from its top, clockwise; and its front half (in front of the planet).
+const RING_PATH = `M${RING.cx} ${RING.cy - RING.ry} A${RING.rx} ${RING.ry} 0 1 1 ${RING.cx} ${RING.cy + RING.ry} A${RING.rx} ${RING.ry} 0 1 1 ${RING.cx} ${RING.cy - RING.ry}`;
+const FRONT_PATH = `M${RING.cx + RING.rx} ${RING.cy} A${RING.rx} ${RING.ry} 0 0 1 ${RING.cx - RING.rx} ${RING.cy}`;
+const RING_LENGTH = Math.PI * (3 * (RING.rx + RING.ry) - Math.sqrt((3 * RING.rx + RING.ry) * (RING.rx + 3 * RING.ry)));
+const TILT = `rotate(${RING.tilt} ${RING.cx} ${RING.cy})`;
+
+// The timeline (ms), as in the original: the ring draws itself and its moon appears, the planet pops in,
+// pink floods out from it, the logo moves aside for "atlas" letter by letter, then everything folds
+// into the app icon, which shrinks away.
+const T = {
+  ringFrom: 200, ringTo: 1050, moonFrom: 900, moonTo: 1150, planetFrom: 1050, planetTo: 1400,
+  floodFrom: 1600, floodTo: 2050, asideFrom: 2050, asideTo: 2450, lettersFrom: 2350, letterStep: 90,
+  backFrom: 4250, backTo: 4600, foldFrom: 4500, foldTo: 4900, shrinkFrom: 4950, shrinkTo: 5300,
+};
+const TOTAL = 5350;
+const WORD = ['a', 't', 'l', 'a', 's'];
+
+// 0 → 1 across [from, to], eased; 0 before, 1 after.
+function seg(t: number, from: number, to: number, ease: (v: number) => number = (v) => v) {
+  'worklet';
+  if (t <= from) return 0;
+  if (t >= to) return 1;
+  return ease((t - from) / (to - from));
+}
+function mix(a: number, b: number, v: number) {
+  'worklet';
+  return a + (b - a) * v;
+}
+const out = Easing.out(Easing.cubic);
+const inOut = Easing.inOut(Easing.cubic);
+const pop = Easing.out(Easing.back(1.8));
+
+const AnimatedPath = Animated.createAnimatedComponent(Path);
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+
 export function OpeningAnimation({ onDone }: { onDone: () => void }) {
-  const { width, height } = useWindowDimensions();
-  const [opacity] = useState(() => new Animated.Value(1));
+  const { width: W, height: H } = useWindowDimensions();
+  const t = useSharedValue(0);
+  const fade = useSharedValue(1);
   const [leaving, setLeaving] = useState(false);
+  const [wordWidth, setWordWidth] = useState(0);
   const left = useRef(false);
-  const player = useVideoPlayer(OPENING, (p) => {
-    p.loop = false;
-    p.muted = true;
-  });
+
+  // Sizes: the logo alone, then beside "atlas", then inside the app-icon tile.
+  const logoW = Math.min(W * 0.62, 340);
+  const logoH = (logoW * VIEW.height) / VIEW.width;
+  const small = 0.42;
+  const fontSize = logoH * small * 0.78;
+  const space = fontSize * 0.28;
+  const word = wordWidth || fontSize * 2.3;
+  const tile = Math.min(W, H) * 0.24;
+  const inTile = (tile * 0.72) / logoW;
+  // Side by side, the pair is centred: the logo sits left of centre by half the word and the gap.
+  const shift = -(word + space) / 2;
+  const reach = Math.hypot(W, H);
 
   const leave = useCallback(() => {
     if (left.current) return;
     left.current = true;
     setLeaving(true);
-    Animated.timing(opacity, { toValue: 0, duration: FADE_MS, useNativeDriver: Platform.OS !== 'web' })
-      .start(() => onDone());
-  }, [opacity, onDone]);
+    finishOpening();
+    fade.set(withTiming(0, { duration: FADE_MS }));
+    setTimeout(onDone, FADE_MS);
+  }, [fade, onDone]);
 
   useEffect(() => {
-    const ended = player.addListener('playToEnd', () => leave());
-    const status = player.addListener('statusChange', ({ status }) => {
-      if (status === 'error') leave();
-    });
-    let started = false;
-    const playing = player.addListener('playingChange', ({ isPlaying }) => {
-      if (isPlaying) started = true;
-    });
-    // Play once the video is on screen: on the web the player only starts videos already mounted,
-    // and the view mounts its video before this effect runs.
-    player.play();
-    const unstarted = setTimeout(() => { if (!started) leave(); }, START_MS);
-    const longest = setTimeout(() => leave(), LONGEST_MS);
+    // It ends when the animation does (its clock starts with the first frame drawn, which can be
+    // a moment after this runs while the app boots underneath).
+    t.set(withTiming(TOTAL, { duration: TOTAL, easing: Easing.linear }, (finished) => {
+      'worklet';
+      if (finished) scheduleOnRN(leave);
+    }));
+    const longest = setTimeout(leave, LONGEST_MS);
     // Someone who asked their phone for less motion goes straight in.
     if (Platform.OS !== 'web') {
       AccessibilityInfo.isReduceMotionEnabled().then((reduced) => { if (reduced) leave(); }).catch(() => {});
     }
-    return () => {
-      ended.remove();
-      status.remove();
-      playing.remove();
-      clearTimeout(unstarted);
-      clearTimeout(longest);
-    };
-  }, [player, leave]);
+    return () => { clearTimeout(longest); };
+  }, [t, leave]);
 
-  // The clip is portrait. On a phone it fills the screen; on a wide window it sits whole in the middle.
-  const fit = height / Math.max(width, 1) >= 1.4 ? 'cover' : 'contain';
+  const ringProps = useAnimatedProps(() => ({
+    strokeDashoffset: RING_LENGTH * (1 - seg(t.value, T.ringFrom, T.ringTo, inOut)),
+  }));
+  const moonProps = useAnimatedProps(() => ({ r: MOON_R * seg(t.value, T.moonFrom, T.moonTo, pop) }));
+  const planetProps = useAnimatedProps(() => ({ r: PLANET.r * seg(t.value, T.planetFrom, T.planetTo, pop) }));
+  // The ring's front only exists once there's a planet to pass in front of.
+  const frontProps = useAnimatedProps(() => ({ opacity: seg(t.value, T.planetFrom, T.planetFrom + 120) }));
+  // Its gap is the background's colour: dark, then pink once the flood has passed the planet.
+  const pinkGapProps = useAnimatedProps(() => ({ opacity: seg(t.value, T.floodFrom, T.floodFrom + 90) }));
+
+  const flood = useAnimatedStyle(() => {
+    const grow = seg(t.value, T.floodFrom, T.floodTo, out);
+    return { opacity: t.value >= T.floodTo ? 0 : 1, transform: [{ scale: grow }] };
+  });
+  // The pink screen after the flood, folding into the app icon's tile, which then shrinks away.
+  const panel = useAnimatedStyle(() => {
+    const fold = seg(t.value, T.foldFrom, T.foldTo, inOut);
+    const shrink = seg(t.value, T.shrinkFrom, T.shrinkTo, Easing.in(Easing.cubic));
+    return {
+      opacity: t.value >= T.floodTo ? 1 - shrink : 0,
+      width: mix(W, tile, fold),
+      height: mix(H, tile, fold),
+      borderRadius: mix(0, tile * 0.225, fold),
+      transform: [{ scale: 1 - shrink }],
+    };
+  });
+  const logo = useAnimatedStyle(() => {
+    const aside = seg(t.value, T.asideFrom, T.asideTo, inOut);
+    const back = seg(t.value, T.backFrom, T.backTo, inOut);
+    const fold = seg(t.value, T.foldFrom, T.foldTo, inOut);
+    const shrink = seg(t.value, T.shrinkFrom, T.shrinkTo, Easing.in(Easing.cubic));
+    const scale = mix(mix(1, small, aside), inTile, fold) * (1 - shrink);
+    return {
+      opacity: 1 - shrink,
+      transform: [{ translateX: shift * aside * (1 - back) }, { scale }],
+    };
+  });
+
+  const measure = useCallback((e: LayoutChangeEvent) => setWordWidth(e.nativeEvent.layout.width), []);
+  const all = useAnimatedStyle(() => ({ opacity: fade.value }));
 
   return (
-    <Animated.View style={[StyleSheet.absoluteFill, styles.overlay, { opacity }]} pointerEvents={leaving ? 'none' : 'auto'}>
+    <Animated.View style={[StyleSheet.absoluteFill, styles.overlay, all]} pointerEvents={leaving ? 'none' : 'auto'}>
       <StatusBar style="light" />
-      <Pressable
-        style={StyleSheet.absoluteFill}
-        onPress={leave}
-        accessibilityRole="button"
-        accessibilityLabel="Skip the opening animation"
-      >
-        <VideoView
-          player={player}
-          style={StyleSheet.absoluteFill}
-          contentFit={fit}
-          nativeControls={false}
-          // iPhone autoplays a muted video only when it plays inside the page.
-          playsInline
-          allowsPictureInPicture={false}
-          pointerEvents="none"
-        />
+      <Pressable style={StyleSheet.absoluteFill} onPress={leave} accessibilityRole="button" accessibilityLabel="Skip the opening animation">
+        <View style={styles.center} pointerEvents="none">
+          <Animated.View style={[styles.round, { width: reach * 2, height: reach * 2, borderRadius: reach }, flood]} />
+        </View>
+        <View style={styles.center} pointerEvents="none">
+          <Animated.View style={[styles.pink, panel]} />
+        </View>
+        <View style={styles.center} pointerEvents="none">
+          <Animated.View style={[{ width: logoW, height: logoH }, logo]}>
+            <Svg width={logoW} height={logoH} viewBox={`${VIEW.x} ${VIEW.y} ${VIEW.width} ${VIEW.height}`}>
+              <G transform={TILT}>
+                <AnimatedPath d={RING_PATH} fill="none" stroke="#fff" strokeWidth={RING.width} strokeLinecap="round"
+                  strokeDasharray={[RING_LENGTH, RING_LENGTH]} animatedProps={ringProps} />
+              </G>
+              <AnimatedCircle cx={PLANET.cx} cy={PLANET.cy} fill="#fff" animatedProps={planetProps} />
+              <G transform={TILT}>
+                <AnimatedPath d={FRONT_PATH} fill="none" stroke={OPENING_BACKGROUND} strokeWidth={RING.width + 2 * RING.gap} animatedProps={frontProps} />
+                <AnimatedPath d={FRONT_PATH} fill="none" stroke={OPENING_PINK} strokeWidth={RING.width + 2 * RING.gap} animatedProps={pinkGapProps} />
+                <AnimatedPath d={FRONT_PATH} fill="none" stroke="#fff" strokeWidth={RING.width} animatedProps={frontProps} />
+              </G>
+              <AnimatedCircle cx={MOON.cx} cy={MOON.cy} fill="#fff" animatedProps={moonProps} />
+            </Svg>
+          </Animated.View>
+        </View>
+        <View style={styles.center} pointerEvents="none">
+          <View style={[styles.word, { transform: [{ translateX: (logoW * small + space) / 2 }] }]} onLayout={measure}>
+            {WORD.map((letter, i) => <Letter key={i} letter={letter} index={i} t={t} size={fontSize} />)}
+          </View>
+        </View>
       </Pressable>
     </Animated.View>
   );
 }
 
+// One letter of "atlas": rises in on its turn, and leaves in reverse order.
+function Letter({ letter, index, t, size }: { letter: string; index: number; t: SharedValue<number>; size: number }) {
+  const style = useAnimatedStyle(() => {
+    const from = T.lettersFrom + index * T.letterStep;
+    const show = seg(t.value, from, from + 220, out);
+    const goFrom = T.backFrom + (WORD.length - 1 - index) * 50;
+    const hide = seg(t.value, goFrom, goFrom + 160);
+    return { opacity: show * (1 - hide), transform: [{ translateY: (1 - show) * size * 0.35 }] };
+  });
+  return <Animated.Text style={[styles.letter, { fontSize: size, lineHeight: size * 1.2 }, style]}>{letter}</Animated.Text>;
+}
+
 const styles = StyleSheet.create({
-  overlay: { backgroundColor: OPENING_BACKGROUND_COLOR, zIndex: 1000, elevation: 1000 },
+  overlay: { zIndex: 1000, backgroundColor: OPENING_BACKGROUND, overflow: 'hidden' },
+  center: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center' },
+  round: { backgroundColor: OPENING_PINK },
+  pink: { backgroundColor: OPENING_PINK },
+  word: { flexDirection: 'row', alignItems: 'center' },
+  letter: { color: '#fff', fontFamily: 'Inter_600SemiBold', letterSpacing: -0.5 },
 });
