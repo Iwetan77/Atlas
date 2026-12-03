@@ -28,6 +28,24 @@ export function opensWithAnimation() {
   return (decided = standaloneWebApp() && !reduced && !PUBLIC_PAGE.test(window.location.pathname));
 }
 
+// On the website the page keeps a strip in the app's colour over the iPhone status bar, above
+// everything (+html.tsx). The opening covers the whole screen, so the strip steps aside while it
+// plays: hidden, not removed, since its height is how the page knows it is under the status bar.
+// Returns what puts it back.
+export function coverStatusBar() {
+  if (Platform.OS !== 'web' || typeof document === 'undefined') return () => {};
+  const backdrop = document.getElementById('atlas-statusbar-backdrop');
+  const themeColor = document.querySelector('meta[name="theme-color"]');
+  const before = themeColor?.getAttribute('content');
+  if (backdrop) backdrop.style.visibility = 'hidden';
+  themeColor?.setAttribute('content', OPENING_BACKGROUND);
+  return () => {
+    if (backdrop) backdrop.style.visibility = '';
+    // The app may have changed it meanwhile (its theme loading); only undo our own colour.
+    if (before && themeColor?.getAttribute('content') === OPENING_BACKGROUND) themeColor.setAttribute('content', before);
+  };
+}
+
 // Whether the opening is still on screen. The PIN lock waits for it: it's a modal, so shown earlier it
 // sat above the animation and the animation only played after the PIN.
 let playing: boolean | null = null;

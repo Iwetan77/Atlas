@@ -5,7 +5,7 @@ import Animated, { Easing, type SharedValue, useAnimatedProps, useAnimatedStyle,
 import Svg, { Circle, G, Path } from 'react-native-svg';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import { finishOpening, FADE_MS, LONGEST_MS, OPENING_BACKGROUND, OPENING_PINK } from './opening-shared';
+import { coverStatusBar, finishOpening, FADE_MS, LONGEST_MS, OPENING_BACKGROUND, OPENING_PINK } from './opening-shared';
 
 export { OPENING_BACKGROUND, opensWithAnimation } from './opening-shared';
 
@@ -85,6 +85,9 @@ export function OpeningAnimation({ onDone }: { onDone: () => void }) {
     fade.set(withTiming(0, { duration: FADE_MS }));
     setTimeout(onDone, FADE_MS);
   }, [fade, onDone]);
+
+  // The status-bar area is part of the opening until it has faded out and gone.
+  useEffect(() => coverStatusBar(), []);
 
   useEffect(() => {
     // It ends when the animation does (its clock starts with the first frame drawn, which can be
