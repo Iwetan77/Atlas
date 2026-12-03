@@ -106,6 +106,7 @@ function AuthBridge({ children }: { children: ReactNode }) {
       initError: null,
       authenticated,
       userId: user?.id ?? null,
+      createdAt: user?.createdAt ? new Date(user.createdAt).getTime() : null,
       email: user?.google?.email ?? user?.email?.address ?? null,
       wallets: { solana: solanaAddress, base: baseAddress },
       walletsReady: !!solanaAddress && !!baseAddress,
