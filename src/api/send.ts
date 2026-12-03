@@ -79,8 +79,9 @@ export function useMe() {
   return { me, error, reload, setMe: publishMe };
 }
 
-export async function claimHandle(token: Token, handle: string): Promise<Me> {
-  const claimed = await enginePost<Me>('/v1/me/handle', await token(), { handle });
+// `displayName`: the name people see when they pay this account, kept with the handle.
+export async function claimHandle(token: Token, handle: string, displayName?: string | null): Promise<Me> {
+  const claimed = await enginePost<Me>('/v1/me/handle', await token(), displayName ? { handle, displayName } : { handle });
   // Every screen shows the new handle at once (the claim's answer carries no photo).
   publishMe(sharedMe?.userId === claimed.userId ? { ...sharedMe, ...claimed } : claimed);
   return claimed;
