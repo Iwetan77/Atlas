@@ -52,15 +52,6 @@ function subscribeMe(listener: () => void) {
   };
 }
 
-// The handle this device last saw for `userId`, if any: kept from before the account's details were lost.
-export async function rememberedHandle(userId: string): Promise<string | null> {
-  try {
-    const raw = await AsyncStorage.getItem(ME_KEY);
-    const saved = raw ? (JSON.parse(raw) as Me) : null;
-    return saved?.userId === userId ? saved.handle : null;
-  } catch { return null; }
-}
-
 export function useMe() {
   const { authenticated, userId, getAccessToken } = useAtlasAuth();
   const stored = useSyncExternalStore(subscribeMe, () => sharedMe);

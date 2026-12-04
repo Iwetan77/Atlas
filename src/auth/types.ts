@@ -22,8 +22,6 @@ export type AtlasAuth = {
   initError: string | null;
   authenticated: boolean;
   userId: string | null;
-  // When this sign-in account was first created (ms), or null before sign-in.
-  createdAt: number | null;
   email: string | null;
   wallets: AtlasWallets;
   // Both wallets exist and are usable. Screens that sign wait on this.
