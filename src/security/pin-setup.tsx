@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Image, Platform, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { setPin } from '@/api/pin';
-import { claimHandle, HANDLE_RE, normaliseHandle, rememberedHandle } from '@/api/send';
+import { claimHandle, HANDLE_RE, normaliseHandle } from '@/api/send';
 import { errorMessage, useAtlasAuth } from '@/auth/context';
 import { Field } from '@/components/ui/field';
 import { Flag } from '@/components/ui/flag';
@@ -18,11 +18,6 @@ import { useSettings } from '@/settings/context';
 import { colors, fonts, radii, spacing, themedStyles } from '@/theme';
 
 type Step = 'name' | 'country' | 'handle' | 'pin';
-
-// On 3 December 2026 Atlas's database had to be restored from an older copy, and handles and PINs set
-// after 5 October were lost. An account created before then without a handle is someone coming back,
-// not someone new: they only pick their handle and PIN again, without the passport questions.
-const RESTORED_AT = Date.UTC(2026, 11, 3);
 const STEP_LABEL: Record<Step, string> = { name: 'Name', country: 'Country', handle: 'Handle', pin: 'PIN' };
 
 // Setting up an account fills in an Atlas passport: your name, where you're from (which picks the currency
@@ -32,8 +27,7 @@ const STEP_LABEL: Record<Step, string> = { name: 'Name', country: 'Country', han
 export function PinSetup({ handle: initialHandle, displayName = null, onDone, change = false, onCancel }: {
   handle: string | null; displayName?: string | null; onDone: () => void; change?: boolean; onCancel?: () => void;
 }) {
-  const { getAccessToken, logout, walletsReady, userId, createdAt } = useAtlasAuth();
-  const returning = !change && createdAt !== null && createdAt < RESTORED_AT;
+  const { getAccessToken, logout, walletsReady } = useAtlasAuth();
   const settings = useSettings();
   const [handle, setHandle] = useState(initialHandle);
   const [name, setName] = useState(displayName);
@@ -55,10 +49,8 @@ export function PinSetup({ handle: initialHandle, displayName = null, onDone, ch
   if (!placed && settings.country) { setPlaced(true); setCountry(settings.country); }
 
   // A name goes with the handle, which is permanent: once there's a handle, the name stays as it is.
-  const steps: Step[] = returning ? (initialHandle ? ['pin'] : ['handle', 'pin'])
-    : initialHandle && !displayName ? ['country', 'handle', 'pin'] : ['name', 'country', 'handle', 'pin'];
-  const step: Step = change || (returning && handle) ? 'pin' : returning ? 'handle'
-    : !handle && !named ? 'name' : !placed ? 'country' : !handle ? 'handle' : 'pin';
+  const steps: Step[] = initialHandle && !displayName ? ['country', 'handle', 'pin'] : ['name', 'country', 'handle', 'pin'];
+  const step: Step = change ? 'pin' : !handle && !named ? 'name' : !placed ? 'country' : !handle ? 'handle' : 'pin';
   const at = steps.indexOf(step);
   const wanted = normaliseHandle(rawHandle);
 
@@ -93,13 +85,6 @@ export function PinSetup({ handle: initialHandle, displayName = null, onDone, ch
     catch (e) { setProblem(errorMessage(e)); setCurrent(''); setFirstPin(''); setStage(change ? 'current' : 'new'); setReset((n) => n+1); }
     finally { setBusy(false); }
   };
-  // Coming back: the handle this device remembers is filled in, ready to take again.
-  useEffect(() => {
-    if (!returning || initialHandle || !userId) return;
-    let live = true;
-    void rememberedHandle(userId).then((saved) => { if (live && saved) setRawHandle((now) => now || saved); });
-    return () => { live = false; };
-  }, [returning, initialHandle, userId]);
   // The fields and their buttons stay above the Android keyboard.
   const { scrollRef, room } = useAndroidKeyboardRoom(true);
 
@@ -145,9 +130,8 @@ export function PinSetup({ handle: initialHandle, displayName = null, onDone, ch
       </View>
       <PillButton label={home ? 'I’m from ' + home : 'Choose your country'} disabled={!country} onPress={saveCountry} />
     </Question>;
-    if (step === 'handle') return <Question title={returning ? 'Select your handle' : 'Select a handle'}
-      description={returning ? 'Take your old one back while it’s free, or choose a new one. It’s yours for good.'
-        : 'Friends send to it instead of a long wallet address. It’s yours for good.'}>
+    if (step === 'handle') return <Question title="Select a handle"
+      description="Friends send to it instead of a long wallet address. It’s yours for good.">
       <Field prefix="@" placeholder="yourname" value={rawHandle} onChangeText={setRawHandle}
         autoCapitalize="none" autoCorrect={false} maxLength={21} accessibilityLabel="Your handle" />
       <Text variant="caption" color="textSecondary">3–20 letters, numbers or underscores.</Text>
@@ -184,12 +168,7 @@ export function PinSetup({ handle: initialHandle, displayName = null, onDone, ch
               {steps.map((s, i) => <View key={s} style={[styles.dash, i < at && styles.dashDone, i === at && styles.dashNow]} />)}
             </View>}
           </View>
-          {returning ? <View style={styles.back}>
-            <Text style={styles.backTitle} accessibilityRole="header">Welcome back, nomad</Text>
-            <Text color="textSecondary">We restored Atlas after a server problem, and some recent account details didn’t survive.
-              {initialHandle ? ' Set your PIN again' : ' Pick your handle and set your PIN again'}; your money is safe in your wallet.</Text>
-          </View> : null}
-          {change || returning ? null : <Passport
+          {change ? null : <Passport
             name={named ? name : null} home={placed && country && home && currency ? { code: country, name: home, currency } : null} handle={handle}
             onName={!handle && named && !busy ? () => setNamed(false) : undefined}
             onHome={placed && !busy ? () => setPlaced(false) : undefined} />}
@@ -322,8 +301,6 @@ const styles = themedStyles(() => ({
   mrz: { marginTop: spacing.sm, color: colors.textDisabled, opacity: 0.55, fontSize: 11, lineHeight: 14, letterSpacing: 1.2,
     fontFamily: Platform.select({ ios: 'Menlo', android: 'monospace', default: 'ui-monospace, Menlo, Consolas, monospace' }) },
   question: { gap: spacing.lg },
-  back: { gap: 6, padding: 18, borderRadius: 22, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.bgTabBar },
-  backTitle: { fontFamily: fonts.display, fontSize: 22, lineHeight: 28, letterSpacing: -0.5, color: colors.textPrimary },
   ask: { gap: 6 },
   title: { fontFamily: fonts.display, fontSize: 26, lineHeight: 31, letterSpacing: -0.7, color: colors.textPrimary },
   names: { gap: 10 },

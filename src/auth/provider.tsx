@@ -94,8 +94,6 @@ function AuthBridge({ children }: { children: ReactNode }) {
       initError: privyError ? errorMessage(privyError) : null,
       authenticated: !!user,
       userId: user?.id ?? null,
-      // Privy sends seconds here.
-      createdAt: user?.created_at ? (user.created_at < 1e12 ? user.created_at * 1000 : user.created_at) : null,
       email:
         accounts.find((a) => a.type === 'google_oauth')?.email ??
         accounts.find((a) => a.type === 'email')?.address ??
