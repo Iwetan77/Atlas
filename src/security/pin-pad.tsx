@@ -19,7 +19,8 @@ const SLACK = GAP / 2 + 1;
 type Props = {
   onComplete: (pin: string) => void; disabled?: boolean; resetKey?: number; label?: string;
   variant?: 'sheet' | 'screen'; header?: ReactNode; children?: ReactNode; footer?: ReactNode;
-  aside?: { icon: IconName; label: string; onPress: () => void };
+  // `caption` is the word under its icon ("Face ID"), so it isn't a mystery symbol.
+  aside?: { icon: IconName; label: string; caption?: string; onPress: () => void };
 };
 export function PinPad(props: Props) { return <PinPadEntry key={props.resetKey ?? 0} {...props} />; }
 function PinPadEntry({
@@ -137,7 +138,10 @@ function PinPadEntry({
             if (key === 'blank') aside?.onPress(); else press(key);
           }}>
           {key === 'delete' ? <Icon name="backspace-outline" size={24} color="textSecondary" />
-            : key === 'blank' ? <Icon name={aside!.icon} size={26} color="textSecondary" />
+            : key === 'blank' ? <View style={styles.aside}>
+              <Icon name={aside!.icon} size={aside!.caption ? 22 : 26} color="accentPinkTint" />
+              {aside!.caption ? <Text variant="caption" color="textSecondary" numberOfLines={1}>{aside!.caption}</Text> : null}
+            </View>
             : <Text style={[styles.number, screen && styles.numberScreen]}>{key}</Text>}
         </View>;
       })}
@@ -190,4 +194,5 @@ const styles = themedStyles(() => ({
   number: { fontFamily: fonts.displaySemi, fontSize: 24, lineHeight: 30, color: colors.textPrimary },
   numberScreen: { fontSize: 27, lineHeight: 34 },
   disabled: { opacity: 0.4 },
+  aside: { alignItems: 'center', gap: 2 },
 }));
