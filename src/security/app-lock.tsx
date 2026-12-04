@@ -98,7 +98,10 @@ function LockScreen({ userId, handle, requirePin, onUnlock }: { userId: string; 
   const prompted = useRef(false);
 
   const tryBiometrics = useCallback(async () => {
-    if (!requirePin && await unlockWithBiometrics(userId)) onUnlock();
+    if (requirePin) return;
+    setProblem(null);
+    if (await unlockWithBiometrics(userId)) onUnlock();
+    else setProblem('Didn’t work. Try again or use your PIN.');
   }, [userId, requirePin, onUnlock]);
 
   useEffect(() => {
@@ -162,7 +165,8 @@ function LockScreen({ userId, handle, requirePin, onUnlock }: { userId: string; 
           </ScrollView>
         ) : (
           <PinPad variant="screen" label="Atlas PIN" resetKey={reset} disabled={checking} onComplete={verify}
-            aside={on && bio ? { icon: bio.icon, label: `Use ${bio.label}`, onPress: () => { if (!checking) void tryBiometrics(); } } : undefined}
+            aside={on && bio ? { icon: bio.icon, label: `Use ${bio.label}`, caption: short(bio.label),
+              onPress: () => { if (!checking) void tryBiometrics(); } } : undefined}
             header={<>
               <Image source={require('../../assets/images/icon.png')} style={styles.logo} accessibilityLabel="Atlas" />
               <Text variant="title" style={styles.title} numberOfLines={1} adjustsFontSizeToFit>{greeting}</Text>
@@ -173,13 +177,20 @@ function LockScreen({ userId, handle, requirePin, onUnlock }: { userId: string; 
               </Pressable>
             }>
             {checking ? <ActivityIndicator color={colors.accentPink} />
-              : problem ? <Text color="danger" variant="caption" style={styles.center} accessibilityRole="alert">{problem}</Text> : null}
+              : problem ? <Text color="danger" variant="caption" style={styles.center} accessibilityRole="alert">{problem}</Text>
+              // In a browser Face ID needs a tap to start (iOS won't open it by itself): a clear button for it.
+              : on && bio && Platform.OS === 'web' ? <PillButton label={`Unlock with ${bio.label}`} icon={bio.icon} tone="secondary" size="sm"
+                  onPress={() => { if (!checking) void tryBiometrics(); }} />
+              : null}
           </PinPad>
         )}
       </View>
     </Modal>
   );
 }
+
+// The word under the keypad's Face ID key.
+const short = (label: string) => label === 'fingerprint' ? 'Fingerprint' : label === 'Windows Hello' ? 'Hello' : label.length <= 8 ? label : '';
 
 const styles = themedStyles(() => ({
   screen: { flex: 1, backgroundColor: colors.bgBase, paddingHorizontal: spacing.lg },

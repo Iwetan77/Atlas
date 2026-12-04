@@ -20,7 +20,8 @@ function label(): { label: string; icon: IconName } {
   if (/iPhone|iPad|iPod/.test(ua)) return { label: 'Face ID', icon: 'scan-outline' };
   if (/Macintosh/.test(ua)) return { label: 'Touch ID', icon: 'finger-print' };
   if (/Android/.test(ua)) return { label: 'fingerprint', icon: 'finger-print' };
-  return { label: 'your device unlock', icon: 'finger-print' };
+  if (/Windows/.test(ua)) return { label: 'Windows Hello', icon: 'finger-print' };
+  return { label: 'passkey', icon: 'finger-print' };
 }
 
 export async function biometry(): Promise<Biometry> {
