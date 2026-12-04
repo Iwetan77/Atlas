@@ -85,7 +85,7 @@ export default function CashLinkScreen() {
     const sender = me?.handle ? '@' + me.handle : 'Your friend';
     const caption = `${sender} is inviting you to Atlas with ${phase.amount}${note ? ': ' + note : '.'} Open this private link to claim your gift.`;
     return (
-      <ResultView title="Your gift is ready" subtitle="Share this private link with the person you’re sending it to.">
+      <ResultView moment="send" title="Your gift is ready" subtitle="Share this private link with the person you’re sending it to.">
         <Card style={styles.gift}>
           <View style={styles.giftIcon}><Icon name="gift-outline" color="accentPink" size={30} /></View>
           <Text variant="bodyStrong">{sender} invites you to Atlas</Text>

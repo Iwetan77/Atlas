@@ -70,7 +70,7 @@ export default function ProfileScreen() {
       reload();
     }, [reload]),
   );
-  const { country, displayCurrency, stealthMode, update } = useSettings();
+  const { country, displayCurrency, stealthMode, sounds, update } = useSettings();
   const light = useSyncExternalStore(subscribeTheme, themeName, themeName) === 'light';
   const gas = useBalance().data?.gas ?? [];
   const emails = useEmailSettings();
@@ -186,6 +186,14 @@ export default function ProfileScreen() {
           subtitle="Hide balances on screen"
           value={stealthMode}
           onChange={(v) => update({ stealthMode: v })}
+        />
+        <Divider />
+        <ToggleRow
+          icon={sounds ? 'volume-high-outline' : 'volume-mute-outline'}
+          title="Sounds"
+          subtitle="When you send, move or save money"
+          value={sounds}
+          onChange={(v) => update({ sounds: v })}
         />
       </Card>
 
