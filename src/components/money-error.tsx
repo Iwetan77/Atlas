@@ -20,9 +20,11 @@ export function MoneyError({ message, shortfall }: { message: string; shortfall?
   const { stealthMode } = useSettings();
   // The words pick the button; with stealth on, the amounts in them stay hidden like everywhere else.
   const shown = stealthMode ? message.replace(AMOUNTS, '$1••••') : message;
-  const fromTrading = /move it to spendable/i.test(message);
-  const toTrading = !fromTrading && /trading balance/i.test(message) && /add money/i.test(message);
-  const short = !fromTrading && !toTrading && /add money/i.test(message);
+  // Engines since short messages say "Not enough in Trading" / "… is in Trading"; older ones wrote
+  // "trading balance … Add money" / "move it to spendable".
+  const fromTrading = /move it to spendable|is in trading\./i.test(message);
+  const toTrading = !fromTrading && (/not enough in trading/i.test(message) || (/trading balance/i.test(message) && /add money/i.test(message)));
+  const short = !fromTrading && !toTrading && /add money|^not enough/i.test(message);
   return (
     <View style={styles.wrap}>
       <Text color="danger">{shown}</Text>
