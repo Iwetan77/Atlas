@@ -6,10 +6,9 @@ import { useEarn } from '@/api/earn';
 import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
-import { formatMoney, HIDDEN } from '@/format/money';
 import { colors, radii, spacing, themedStyles } from '@/theme';
 
-// Earn on Home: the rate on offer, or what's already earning. One tap to the savings screen.
+// Earn on Home: the rate on offer, or that savings are earning (never how much). One tap to Savings.
 // `refreshKey`: bumped by Home's pull-to-refresh to load the latest.
 export function EarnCard({ stealth, refreshKey = 0 }: { stealth: boolean; refreshKey?: number }) {
   const { options, positions, reload } = useEarn();
@@ -28,10 +27,6 @@ export function EarnCard({ stealth, refreshKey = 0 }: { stealth: boolean; refres
   const earning = positions ?? [];
   // Each venue once ("Jupiter Lend and Aave"), however many of its markets are listed.
   const venues = (list: { venue: string }[]) => [...new Set(list.map((o) => o.venue))].join(' and ');
-  // Display only: the positions are all in the display currency.
-  const total = earning.length
-    ? formatMoney({ ...earning[0].value, amount: String(earning.reduce((sum, p) => sum + Number(p.value.amount), 0)) })
-    : null;
   const topRate = earning.length ? earning.reduce((top, p) => (Number(p.apyPct) > Number(top) ? p.apyPct : top), '0') : null;
 
   return (
@@ -47,12 +42,12 @@ export function EarnCard({ stealth, refreshKey = 0 }: { stealth: boolean; refres
               <Icon name="leaf-outline" size={22} color="accentPinkTint" />
             </View>
             <View style={styles.text}>
-              {total ? (
+              {/* The amount saved shows only on the Savings screen, like it's kept out of the total. */}
+              {earning.length ? (
                 <>
-                  <Text variant="bodyStrong">{stealth ? HIDDEN : total} earning</Text>
+                  <Text variant="bodyStrong">Your savings are earning</Text>
                   <Text variant="caption" color="textSecondary">
-                    {best.name} with {venues(earning)} · {earning.length > 1 ? 'up to ' : ''}
-                    {topRate}% a year
+                    With {venues(earning)} · {earning.length > 1 ? 'up to ' : ''}{topRate}% a year
                   </Text>
                 </>
               ) : (
@@ -62,7 +57,7 @@ export function EarnCard({ stealth, refreshKey = 0 }: { stealth: boolean; refres
                     {best.apyPct}% a year on your cash
                   </Text>
                   <Text variant="caption" color="textSecondary">
-                    Savings with {venues(options)}. Take it out any time.
+                    With {venues(options)}. Take it out any time.
                   </Text>
                 </>
               )}

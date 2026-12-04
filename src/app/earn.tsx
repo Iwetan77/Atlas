@@ -2,22 +2,26 @@ import { router } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 
-import type { EarnAction, EarnOption, EarnQuote } from '@/api/contract';
+
+import type { EarnAction, EarnQuote } from '@/api/contract';
 import { executeEarnQuote, requestEarnQuote, useEarn } from '@/api/earn';
 import { StillSettling, useRunIntent } from '@/api/intents';
 import { useLiveQuote } from '@/api/use-live-quote';
+import { useBalance } from '@/api/balance';
 import { useAtlasAuth } from '@/auth/context';
 import { AmountInput } from '@/components/amount-input';
 import { ResultView } from '@/components/result-view';
 import { AssetAvatar } from '@/components/trade/asset-avatar';
 import { BackHeader } from '@/components/ui/back-header';
 import { Card } from '@/components/ui/card';
+import { Icon } from '@/components/ui/icon';
 import { PillButton } from '@/components/ui/pill-button';
 import { Screen } from '@/components/ui/screen';
 import { SelectSheet } from '@/components/ui/select-sheet';
 import { Text } from '@/components/ui/text';
 import { MoneyError } from '@/components/money-error';
-import { formatMoney } from '@/format/money';
+import { type Part, Projection } from '@/components/savings/projection';
+import { formatMoney, hiddenMoney } from '@/format/money';
 import { useSettings } from '@/settings/context';
 import { friendlyTxError } from '@/signing/errors';
 import { colors, radii, spacing, themedStyles } from '@/theme';
@@ -37,27 +41,18 @@ const ASSET_NAMES: Record<string, string> = {
   EURC: 'Euro coin · moves with the euro',
 };
 
-type Venue = { venue: string; chain: string; iconUrl: string | null; options: EarnOption[] };
-
 // Savings: put cash from the balance into a lending market and take it out, at its live (variable)
 // rate. Each option uses the cash on its own chain; the best rate comes first.
 export default function EarnScreen() {
   const { getAccessToken } = useAtlasAuth();
-  const { displayCurrency } = useSettings();
+  const { displayCurrency, stealthMode, update } = useSettings();
   const { options, positions, reload } = useEarn();
+  const { data: balance } = useBalance();
   const runIntent = useRunIntent();
   const [picked, setPicked] = useState<string | null>(null);
   const option = options?.find((o) => o.optionId === picked) ?? options?.[0];
   const position = positions?.find((p) => p.optionId === option?.optionId);
   const chainName = option ? (CHAIN_NAMES[option.chain] ?? option.chain) : '';
-  // Venues in the order of their best rate (options arrive best rate first).
-  const venues: Venue[] = [];
-  for (const o of options ?? []) {
-    const v = venues.find((x) => x.venue === o.venue);
-    if (v) v.options.push(o);
-    else venues.push({ venue: o.venue, chain: o.chain, iconUrl: o.venueIconUrl ?? null, options: [o] });
-  }
-
   const [action, setAction] = useState<EarnAction>('deposit');
   const choose = (id: string) => {
     setPicked(id);
@@ -117,62 +112,66 @@ export default function EarnScreen() {
     );
   }
 
+  // The savings balance: what's in every savings option, interest included. It shows only here, never
+  // in the Home total.
+  const saved = (positions ?? []).reduce((sum, p) => sum + Number(p.value.amount), 0);
+  const yearly = (positions ?? []).reduce((sum, p) => sum + Number(p.value.amount) * (Number(p.apyPct) / 100), 0);
+  const money = (amount: number) => (stealthMode ? hiddenMoney(displayCurrency) : formatMoney({ amount: amount.toFixed(2), currency: displayCurrency }));
+  // The projection grows what's saved, plus what's being put in now. With nothing yet, a sample of
+  // about $100 in their currency.
+  const parts: Part[] = (positions ?? []).map((p) => ({ amount: Number(p.value.amount), apyPct: Number(p.apyPct) }));
+  if (action === 'deposit' && value > 0 && option) parts.push({ amount: value, apyPct: Number(option.apyPct) });
+  const perDollar = balance && Number(balance.totalUsd) > 0 ? Number(balance.total.amount) / Number(balance.totalUsd) : displayCurrency === 'USD' ? 1 : 0;
+  const example = !parts.length && option && perDollar > 0 ? Math.round(100 * perDollar) : undefined;
+
   return (
     <Screen>
       <BackHeader title="Savings" />
-      {options && option ? (
-        <>
-          {/* Step one: where. Step two: what to save in, from that venue's markets. */}
-          <View style={styles.venues}>
-            {venues.map((v) => (
-              <VenueTile
-                key={v.venue}
-                venue={v}
-                selected={v.venue === option.venue}
-                onPress={() => {
-                  if (v.venue !== option.venue) choose(v.options[0].optionId);
-                }}
-              />
-            ))}
+
+      <View style={styles.hero}>
+        <View style={styles.heroTop}>
+          <Text variant="label" color="textSecondary">Savings balance</Text>
+          <Pressable onPress={() => update({ stealthMode: !stealthMode })} hitSlop={10} accessibilityRole="button"
+            accessibilityLabel={stealthMode ? 'Show balance' : 'Hide balance'}>
+            <Icon name={stealthMode ? 'eye-off-outline' : 'eye-outline'} size={18} color="textSecondary" />
+          </Pressable>
+        </View>
+        <Text variant="display" adjustsFontSizeToFit numberOfLines={1}>{positions ? money(saved) : '…'}</Text>
+        {yearly > 0 ? (
+          <View style={styles.earning}>
+            <Icon name="trending-up" size={14} color="success" />
+            <Text variant="label" color="success">About {money(yearly / 12)} a month in interest</Text>
           </View>
-          <SelectSheet
-            title={`Save with ${option.venue}`}
-            value={option.optionId}
-            onChange={choose}
-            items={options
-              .filter((o) => o.venue === option.venue)
-              .map((o) => {
-                const held = positions?.find((p) => p.optionId === o.optionId);
-                return {
-                  key: o.optionId,
-                  label: o.market ?? o.asset,
-                  detail: held ? `${formatMoney(held.value)} earning` : (ASSET_NAMES[o.asset] ?? 'Dollar coin'),
-                  leadingNode: <AssetAvatar symbol={o.asset} iconUrl={o.iconUrl ?? null} size={32} />,
-                  trailing: `${o.apyPct}%`,
-                  trailingColor: 'success' as const,
-                };
-              })}
-          />
-        </>
+        ) : null}
+      </View>
+
+      {option && (parts.length || example) ? (
+        <Projection parts={example ? [{ amount: example, apyPct: Number(option.apyPct) }] : parts}
+          currency={displayCurrency} stealth={stealthMode} example={example} />
       ) : null}
 
-      {option ? (
-        <Card style={styles.rateCard}>
-          <Text variant="label" color="textSecondary">
-            {option.market ?? option.asset} with {option.venue} · cash on {chainName}
-          </Text>
-          <Text variant="display" color="success">
-            {option.apyPct}%
-          </Text>
-          <Text color="textSecondary">a year, right now. {option.about}</Text>
-          {position ? (
-            <Text variant="bodyStrong">You have {formatMoney(position.value)} earning.</Text>
-          ) : null}
-        </Card>
+      <Text variant="overline" color="textSecondary">Where it earns</Text>
+      {options && option ? (
+        <SelectSheet
+          title="Where it earns"
+          value={option.optionId}
+          onChange={choose}
+          items={options.map((o) => {
+            const held = positions?.find((p) => p.optionId === o.optionId);
+            return {
+              key: o.optionId,
+              label: o.market ? `${o.venue} · ${o.market}` : `${o.venue} · ${o.asset}`,
+              detail: held ? `${money(Number(held.value.amount))} saved` : `${ASSET_NAMES[o.asset] ?? 'Dollar coin'} · ${CHAIN_NAMES[o.chain] ?? o.chain}`,
+              leadingNode: <AssetAvatar symbol={o.venue} iconUrl={o.venueIconUrl ?? o.iconUrl ?? null} size={32} />,
+              trailing: `${o.apyPct}%`,
+              trailingColor: 'success' as const,
+            };
+          })}
+        />
       ) : (
         <View style={styles.busy}>
           <ActivityIndicator color={colors.accentPink} />
-          <Text color="textSecondary">Getting the rate…</Text>
+          <Text color="textSecondary">Getting rates…</Text>
         </View>
       )}
 
@@ -193,7 +192,7 @@ export default function EarnScreen() {
       </View>
 
       <AmountInput
-        label={action === 'deposit' ? 'From your spendable balance' : 'From savings'}
+        label={action === 'deposit' ? 'From Spendable' : `From ${option?.venue ?? 'savings'}`}
         value={amount}
         onChange={setAmount}
         currency={displayCurrency}
@@ -202,15 +201,10 @@ export default function EarnScreen() {
       {quote ? (
         <Card variant="outlined" style={styles.quote}>
           <Row
-            label={action === 'deposit' ? 'Goes into savings' : `Comes back to ${option?.chain === 'solana' ? 'Trading' : 'Spendable'}`}
+            label={action === 'deposit' ? 'Into savings' : `Back to ${option?.chain === 'solana' ? 'Trading' : 'Spendable'}`}
             value={quote.all ? 'Everything, with interest' : formatMoney(quote.amount)}
           />
           <Row label="Rate now" value={`${quote.apyPct}% a year`} />
-          <Text variant="caption" color="textSecondary">
-            {action === 'deposit'
-              ? 'Paid from your spendable balance. Any network fee comes out of it too.'
-              : `Your savings come back as cash in your ${option?.chain === 'solana' ? 'trading' : 'spendable'} balance.`}
-          </Text>
         </Card>
       ) : quoting ? (
         <View style={styles.busy}>
@@ -232,33 +226,6 @@ export default function EarnScreen() {
   );
 }
 
-function VenueTile({ venue, selected, onPress }: { venue: Venue; selected: boolean; onPress: () => void }) {
-  const best = venue.options[0];
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="radio"
-      accessibilityState={{ selected }}
-      accessibilityLabel={`${venue.venue}, ${best.apyPct}% a year`}
-      style={({ pressed }) => [styles.venue, selected && styles.venueSelected, pressed && styles.pressed]}>
-      <View style={styles.venueTop}>
-        <AssetAvatar symbol={venue.venue} iconUrl={venue.iconUrl} size={36} />
-        <View style={styles.venueName}>
-          <Text variant="bodyStrong" numberOfLines={1}>
-            {venue.venue}
-          </Text>
-          <Text variant="caption" color="textSecondary" numberOfLines={1}>
-            on {CHAIN_NAMES[venue.chain] ?? venue.chain}
-          </Text>
-        </View>
-      </View>
-      <Text variant="label" color="success" numberOfLines={1}>
-        {venue.options.length > 1 ? `Up to ${best.apyPct}%` : `${best.apyPct}%`} a year
-      </Text>
-    </Pressable>
-  );
-}
-
 function Row({ label, value }: { label: string; value: string }) {
   return (
     <View style={styles.row}>
@@ -269,38 +236,20 @@ function Row({ label, value }: { label: string; value: string }) {
 }
 
 const styles = themedStyles(() => ({
-  // Two to a row, however many venues there are, so names never wrap mid-word.
-  venues: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.md,
-  },
-  venue: {
-    flexBasis: '46%',
-    flexGrow: 1,
-    gap: spacing.sm,
-    padding: spacing.md,
+  hero: {
+    gap: spacing.xs,
+    padding: spacing.lg,
     borderRadius: radii.lg,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    backgroundColor: colors.bgBase,
+    backgroundColor: colors.accentPinkMuted,
   },
-  venueSelected: {
-    borderColor: colors.accentPink,
-    backgroundColor: colors.bgSurface,
+  heroTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
   },
-  venueTop: {
+  earning: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
-  },
-  venueName: {
-    flex: 1,
-  },
-  pressed: {
-    opacity: 0.8,
-  },
-  rateCard: {
     gap: spacing.xs,
   },
   segment: {

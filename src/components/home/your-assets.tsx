@@ -26,7 +26,7 @@ export function YourAssets({
   const desktop = useDesktop();
   if (!balance) return null;
   const owned = balance.holdings
-    .filter((h) => h.kind !== 'cash' && h.location !== 'perps' && Number(h.amount) > 0)
+    .filter((h) => h.kind !== 'cash' && h.location !== 'perps' && h.location !== 'earn' && Number(h.amount) > 0)
     .sort((a, b) => Number(b.value.amount) - Number(a.value.amount));
   const byAsset = new Map((positions ?? []).map((p) => [p.assetId, p]));
 
