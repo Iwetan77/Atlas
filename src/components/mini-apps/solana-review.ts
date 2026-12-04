@@ -91,11 +91,11 @@ export function tokenAccount(data: Buffer): { mint: string; owner: string; amoun
 export function simulationProblem(err: unknown, logs: string[] | null): string {
   const text = JSON.stringify(err) + ' ' + (logs ?? []).join(' ');
   if (/InsufficientFundsForFee|InsufficientFundsForRent|AccountNotFound/i.test(text)) {
-    return 'Not enough SOL for network fees. Add a little SOL (Profile → Gas shows your tank) and try again.';
+    return 'Not enough SOL for network fees.';
   }
   // Sending more SOL or tokens than the wallet holds.
   if (/insufficient lamports|insufficient funds/i.test(text)) {
-    return "This would fail: your wallet doesn't hold enough for it. Nothing was signed.";
+    return "Not enough balance. Nothing was signed.";
   }
   if (/BlockhashNotFound/i.test(text)) return 'The app sent an expired transaction. Try again in the app.';
   return 'This transaction would fail if sent, so Atlas won’t sign it. Nothing was taken.';
