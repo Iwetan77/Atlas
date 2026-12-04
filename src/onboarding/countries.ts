@@ -1,4 +1,5 @@
 import type { DisplayCurrency } from '@/api/contract';
+import { currencyInfo } from '@/format/currencies';
 import { countryOfTimeZone } from '@/onboarding/time-zones';
 
 // Every country and territory, by ISO code, in English name order.
@@ -61,7 +62,15 @@ export const COUNTRIES: readonly (readonly [code: string, name: string])[] = [
 // The euro countries, and the places that use it without being in the euro area.
 const EURO = new Set(['AD', 'AT', 'AX', 'BE', 'BL', 'CY', 'DE', 'EE', 'ES', 'FI', 'FR', 'GF', 'GP', 'GR', 'HR', 'IE', 'IT',
   'LT', 'LU', 'LV', 'MC', 'ME', 'MF', 'MQ', 'MT', 'NL', 'PM', 'PT', 'RE', 'SI', 'SK', 'SM', 'VA', 'XK', 'YT']);
-const OWN: Record<string, DisplayCurrency> = { NG: 'NGN', GH: 'GHS', KE: 'KES', ZA: 'ZAR', GB: 'GBP', GG: 'GBP', JE: 'GBP', IM: 'GBP' };
+const OWN: Record<string, DisplayCurrency> = {
+  NG: 'NGN', GH: 'GHS', KE: 'KES', ZA: 'ZAR', GB: 'GBP', GG: 'GBP', JE: 'GBP', IM: 'GBP',
+  EG: 'EGP', MA: 'MAD', UG: 'UGX', TZ: 'TZS', RW: 'RWF', ZM: 'ZMW', ET: 'ETB',
+  BJ: 'XOF', BF: 'XOF', CI: 'XOF', GW: 'XOF', ML: 'XOF', NE: 'XOF', SN: 'XOF', TG: 'XOF',
+  CM: 'XAF', CF: 'XAF', TD: 'XAF', CG: 'XAF', GQ: 'XAF', GA: 'XAF',
+  CA: 'CAD', AU: 'AUD', CH: 'CHF', LI: 'CHF', SE: 'SEK', NO: 'NOK', DK: 'DKK', PL: 'PLN', TR: 'TRY',
+  AE: 'AED', SA: 'SAR', IN: 'INR', PK: 'PKR', PH: 'PHP', ID: 'IDR', JP: 'JPY', CN: 'CNY', SG: 'SGD',
+  HK: 'HKD', BR: 'BRL', MX: 'MXN',
+};
 
 // The currency Atlas shows money in for someone living in `country`: their own when Atlas has it, dollars otherwise.
 export function currencyFor(country: string): DisplayCurrency {
@@ -72,9 +81,11 @@ export function countryName(code: string | null | undefined): string | null {
   return COUNTRIES.find(([c]) => c === code)?.[1] ?? null;
 }
 
-export const CURRENCY_NAMES: Record<DisplayCurrency, string> = {
-  NGN: 'naira (₦)', GHS: 'cedis (GH₵)', KES: 'shillings (KSh)', ZAR: 'rand (R)', GBP: 'pounds (£)', EUR: 'euros (€)', USD: 'dollars ($)',
-};
+// "naira (₦)": how a sentence names the currency.
+export function currencyName(code: DisplayCurrency): string {
+  const c = currencyInfo(code);
+  return `${c.name} (${c.symbol})`;
+}
 
 // Where the device seems to be: its time zone's country (Africa/Lagos is Nigeria, Europe/London the UK),
 // else the region in its language setting ("en-GH"). "en-US" is what most phones ship with wherever
