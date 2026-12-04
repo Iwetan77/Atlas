@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { useAtlasAuth } from '@/auth/context';
 import { type Choice, ChoiceSheet } from '@/components/ui/choice-sheet';
+import { Flag } from '@/components/ui/flag';
 import { SelectSheet } from '@/components/ui/select-sheet';
 import { CURRENCIES } from '@/format/currencies';
 import { useSettings } from '@/settings/context';
@@ -92,7 +93,7 @@ function AddMoneySheet({ visible, onClose }: { visible: boolean; onClose: () => 
               key: c.code,
               label: c.code,
               detail: c.label,
-              leading: c.flag,
+              leadingNode: <Flag code={c.country} size={18} />,
             }))}
           />
         </View>

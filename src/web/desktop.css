@@ -228,3 +228,6 @@ html, body, #root { height:100%; }
 .atlas-shell.is-mobile .atlas-install-page { padding-top:max(22px,env(safe-area-inset-top)); padding-bottom:max(45px,env(safe-area-inset-bottom)); }
 /* A window over the page (navigation/popups): the page behind it blurs. */
 [data-vaul-overlay] { backdrop-filter:blur(14px) saturate(1.1); }
+/* A choice sheet opened from inside a pop-up window renders outside it, where the pop-up turns
+   clicks off: keep them on for those sheets (React Native's modals). */
+[role=dialog][aria-modal=true] { pointer-events:auto; }
