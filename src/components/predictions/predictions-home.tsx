@@ -1,11 +1,16 @@
 import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { executePrediction, predictionQuote, usePredictionAccount, usePredictionMarkets, type PredictionPosition } from '@/api/predictions';
+import {
+  executePrediction, predictionQuote, usePredictionAccount, usePredictionFeed, usePredictionMarkets,
+  type PredictionEvent, type PredictionPosition, type PredictionTopic,
+} from '@/api/predictions';
 import { useRunIntent } from '@/api/intents';
 import { useAtlasAuth } from '@/auth/context';
+import { EventCard } from '@/components/predictions/event-card';
 import { MarketArt } from '@/components/predictions/market-art';
 import { MarketCard } from '@/components/predictions/market-card';
 import { TradingBalancePill } from '@/components/trade/trading-balance';
@@ -17,27 +22,44 @@ import { PillButton } from '@/components/ui/pill-button';
 import { Pinned, Screen } from '@/components/ui/screen';
 import { Text } from '@/components/ui/text';
 import { formatMoney } from '@/format/money';
+import { countryName } from '@/onboarding/countries';
 import { useSettings } from '@/settings/context';
 import { colors, radii, spacing, themedStyles } from '@/theme';
 import { useDesktop } from '@/web/use-desktop';
 
-// One scrollable row of topics; each is a search on Polymarket (All is today's busiest markets).
+// One sideways row of topics; each is a search on Polymarket. For you is today's events ranked for the
+// user's country; All is today's busiest markets anywhere.
+const FOR_YOU = '\u0000for-you';
 const TOPICS: { label: string; query: string }[] = [
-  { label: 'All', query: '' },
-  { label: 'Bitcoin', query: 'bitcoin' },
-  { label: 'Politics', query: 'politics' },
+  { label: 'For you', query: FOR_YOU },
   { label: 'Football', query: 'football' },
-  { label: 'Economy', query: 'economy' },
   { label: 'Crypto', query: 'crypto' },
-  { label: 'Elections', query: 'election' },
-  { label: 'Nigeria', query: 'nigeria' },
   { label: 'Africa', query: 'africa' },
+  { label: 'Nigeria', query: 'nigeria' },
+  { label: 'Politics', query: 'politics' },
+  { label: 'Economy', query: 'economy' },
+  { label: 'Bitcoin', query: 'bitcoin' },
+  { label: 'Elections', query: 'election' },
   { label: 'Fed rates', query: 'fed' },
   { label: 'AI', query: 'ai' },
   { label: 'Tech', query: 'tech' },
   { label: 'World', query: 'geopolitics' },
   { label: 'Culture', query: 'culture' },
+  { label: 'All', query: '' },
 ];
+// For you's sections, in the order their first event ranks.
+const SECTION: Record<PredictionTopic, string> = {
+  africa: 'Around Africa', football: 'Football', crypto: 'Crypto', economy: 'Economy', esports: 'Esports',
+  us: 'United States', tech: 'Tech and AI', culture: 'Culture', world: 'World', other: 'More to predict',
+};
+function sections(events: PredictionEvent[]): { topic: PredictionTopic; events: PredictionEvent[] }[] {
+  const out: { topic: PredictionTopic; events: PredictionEvent[] }[] = [];
+  for (const e of events) {
+    const found = out.find((s) => s.topic === e.topic);
+    if (found) found.events.push(e); else out.push({ topic: e.topic, events: [e] });
+  }
+  return out;
+}
 
 // Atlas Predictions' home: its own tab (with the tab bar) and the /predictions page (with a back
 // button, for links from elsewhere and the website).
@@ -47,11 +69,17 @@ export function PredictionsHome({ inTab = false }: { inTab?: boolean }) {
   const runIntent = useRunIntent();
   const [claiming, setClaiming] = useState<string | null>(null);
   const [claimError, setClaimError] = useState<string | null>(null);
-  const { displayCurrency } = useSettings();
+  const { displayCurrency, country } = useSettings();
   const [query, setQuery] = useState('');
   const [topic, setTopic] = useState(TOPICS[0]);
   const [tab, setTab] = useState<'discover' | 'positions'>('discover');
-  const { markets, loading, error, reload } = usePredictionMarkets(query || topic.query);
+  const forYou = topic.query === FOR_YOU && !query;
+  const feed = usePredictionFeed(country, forYou);
+  // For you falls back to today's busiest markets if the ranked feed can't load.
+  const listed = forYou && !feed.error ? null : query || (topic.query === FOR_YOU ? '' : topic.query);
+  const { markets, loading, error, reload } = usePredictionMarkets(listed ?? '');
+  const [scrolled, setScrolled] = useState(false);
+  const home = countryName(country);
   const { account, availability, error: accountError, reload: reloadAccount } = usePredictionAccount(displayCurrency);
   const claim = async (p: PredictionPosition) => {
     setClaiming(p.positionId); setClaimError(null);
@@ -63,22 +91,15 @@ export function PredictionsHome({ inTab = false }: { inTab?: boolean }) {
     } catch (e) { setClaimError(e instanceof Error ? e.message : 'Claim could not finish.'); }
     finally { setClaiming(null); }
   };
-  const heading = query ? 'Search results' : topic.query ? topic.label : 'Top markets';
+  const heading = query ? 'Search results' : topic.query && topic.query !== FOR_YOU ? topic.label : 'Top markets';
+  const fade = colors.bgBase.length === 7 ? colors.bgBase + '00' : 'transparent';
   return (
-    <Screen stickyTitle="Predictions" onRefresh={() => { reload(); reloadAccount(); }}>
+    <Screen stickyTitle="Predictions" onRefresh={() => { reload(); feed.reload(); reloadAccount(); }}>
       {inTab ? <Text variant="title">Predictions</Text> : <BackHeader title="Predictions" />}
 
-      <View style={styles.hero}>
-        <View style={styles.wash} />
-        <View style={styles.brandRow}>
-          <Image source={require('../../../assets/images/icon.png')} style={styles.brand} contentFit="cover" />
-          <View style={styles.brandText}>
-            <Text variant="bodyStrong" color="textOnAccent">Atlas Predictions</Text>
-            <Text variant="caption" color="textOnAccent" style={styles.soft}>Powered by Polymarket</Text>
-          </View>
-        </View>
-        <Text variant="title" color="textOnAccent" style={styles.heroTitle}>Your take on what comes next.</Text>
-        <Text color="textOnAccent" style={styles.soft}>Pick the outcome you believe in. If you&apos;re right, each share pays out.</Text>
+      <View style={styles.brandRow}>
+        <Image source={require('../../../assets/images/icon.png')} style={styles.brand} contentFit="cover" />
+        <Text variant="caption" color="textSecondary">Atlas Predictions · Powered by Polymarket</Text>
       </View>
 
       <View style={styles.tabs}>
@@ -99,7 +120,10 @@ export function PredictionsHome({ inTab = false }: { inTab?: boolean }) {
           <Field clearable value={query} onChangeText={setQuery} placeholder="Search events, teams or topics"
             accessibilityLabel="Search prediction markets" autoCapitalize="none"
             prefix={<Icon name="search" color="textSecondary" />} />
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.topicsBleed} contentContainerStyle={styles.topics}>
+          {/* The row runs to the screen's edges and fades there, so it reads as one you swipe. */}
+          <View style={styles.topicsBleed}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.topics}
+            scrollEventThrottle={32} onScroll={(e) => setScrolled(e.nativeEvent.contentOffset.x > 4)}>
             {TOPICS.map((t) => {
               const on = t.label === topic.label && !query;
               return (
@@ -111,10 +135,26 @@ export function PredictionsHome({ inTab = false }: { inTab?: boolean }) {
               );
             })}
           </ScrollView>
+          {scrolled ? <LinearGradient pointerEvents="none" colors={[colors.bgBase, fade]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
+            style={[styles.edge, styles.edgeLeft]} /> : null}
+          <LinearGradient pointerEvents="none" colors={[fade, colors.bgBase]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
+            style={[styles.edge, styles.edgeRight]} />
+          </View>
         </Pinned>
       ) : null}
 
-      {tab === 'discover' ? <>
+      {tab === 'discover' && forYou && !feed.error ? <>
+        {feed.loading && !feed.events?.length ? <ActivityIndicator color={colors.accentPink} style={styles.loading} /> : null}
+        {feed.events?.length ? <EventCard event={feed.events[0]} hero overline={home ? `Big today in ${home}` : 'Big today'} /> : null}
+        {feed.events ? sections(feed.events.slice(1)).map((section) => (
+          <View key={section.topic} style={styles.section}>
+            <Text variant="heading">{SECTION[section.topic]}</Text>
+            <View style={styles.markets}>
+              {section.events.slice(0, 3).map((e) => <View key={e.eventId} style={desktop ? styles.half : styles.full}><EventCard event={e} /></View>)}
+            </View>
+          </View>
+        )) : null}
+      </> : tab === 'discover' ? <>
         <View style={styles.sectionHeading}>
           <Text variant="heading">{heading}</Text>
           {markets?.length ? <Text variant="caption" color="textSecondary">{markets.length} open</Text> : null}
@@ -201,19 +241,19 @@ export function PredictionsHome({ inTab = false }: { inTab?: boolean }) {
 }
 
 const styles = themedStyles(() => ({
-  // The Home balance card's Atlas pink, with its decorative circle.
-  hero: { gap: spacing.md, padding: spacing.xl, borderRadius: 28, backgroundColor: colors.accentPink, overflow: 'hidden' },
-  wash: { position: 'absolute', right: -60, top: -70, width: 220, height: 220, borderRadius: 110, backgroundColor: colors.accentPinkWash },
-  brandRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  brand: { width: 40, height: 40, borderRadius: 12, borderWidth: 2, borderColor: colors.onAccentSoft },
-  brandText: { gap: spacing.xxs },
-  soft: { opacity: 0.88 },
-  heroTitle: { fontSize: 28, lineHeight: 34, letterSpacing: -0.7 },
+  brandRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: -spacing.xs },
+  brand: { width: 18, height: 18, borderRadius: 5 },
   tabs: { flexDirection: 'row', gap: spacing.xs, padding: spacing.xs, borderRadius: radii.pill, backgroundColor: colors.bgTabBar },
   tab: { flex: 1, alignItems: 'center', paddingVertical: spacing.sm + 2, borderRadius: radii.pill },
   tabActive: { backgroundColor: colors.bgSurface },
   // The topic row runs to the screen's edges, so it reads as scrollable.
-  topicsBleed: { marginHorizontal: -spacing.lg, flexGrow: 0 },
+  topicsBleed: { marginHorizontal: -spacing.lg },
+  edge: { position: 'absolute', top: 0, bottom: 0, width: 36 },
+  edgeLeft: { left: 0 },
+  edgeRight: { right: 0 },
+  section: { gap: spacing.md, marginTop: spacing.sm },
+  full: { width: '100%' },
+  half: { width: '48%', flexGrow: 1 },
   topics: { gap: spacing.sm, paddingHorizontal: spacing.lg },
   chip: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderRadius: radii.pill, backgroundColor: colors.bgTabBar },
   chipActive: { backgroundColor: colors.accentPink },

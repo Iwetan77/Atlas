@@ -9,6 +9,14 @@ export type PredictionMarket = {
   marketId: string; question: string; description: string; conditionId: string;
   outcomes: PredictionOutcome[]; iconUrl: string | null; endDate: string | null;
   volumeUsd: string; tradeable: boolean; closed: boolean; negRisk: boolean;
+  // The short name inside its event: a team, "Draw", a price ("↑ 70,000").
+  label?: string | null;
+};
+export type PredictionTopic = 'africa' | 'football' | 'crypto' | 'economy' | 'esports' | 'us' | 'tech' | 'culture' | 'world' | 'other';
+// A whole event (a match, Bitcoin's December price) with its main markets, as For you ranks them.
+export type PredictionEvent = {
+  eventId: string; title: string; topic: PredictionTopic; iconUrl: string | null; endDate: string | null;
+  volumeUsd: string; marketCount: number; markets: PredictionMarket[];
 };
 export type PredictionPosition = {
   positionId: string; tokenId: string; marketId: string; conditionId: string; question: string;
@@ -57,6 +65,29 @@ export function usePredictionMarkets(query: string) {
     return () => { active = false; clearTimeout(timer); };
   }, [authenticated, getAccessToken, query, refresh]);
   return { markets, error, loading, reload: () => setRefresh((v) => v + 1) };
+}
+// For you: open events ranked for the user's country (football and home politics first in Lagos).
+export function usePredictionFeed(country: string | null, enabled: boolean) {
+  const { authenticated, getAccessToken } = useAtlasAuth();
+  const [events, setEvents] = useState<PredictionEvent[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [refresh, setRefresh] = useState(0);
+  useEffect(() => {
+    if (!authenticated || !enabled) return;
+    let active = true;
+    const timer = setTimeout(async () => {
+      setLoading(true);
+      try {
+        const data = await engineGet<{ events: PredictionEvent[] }>(
+          '/v1/predictions/feed' + (country ? '?country=' + encodeURIComponent(country) : ''), await getAccessToken(), { timeoutMs: 20_000 });
+        if (active) { setEvents(data.events); setError(null); }
+      } catch (e) { if (active) setError(e instanceof Error ? e.message : 'Markets could not load.'); }
+      finally { if (active) setLoading(false); }
+    }, 0);
+    return () => { active = false; clearTimeout(timer); };
+  }, [authenticated, getAccessToken, country, enabled, refresh]);
+  return { events, error, loading, reload: () => setRefresh((v) => v + 1) };
 }
 export async function predictionQuote(token: Token, input: {
   side: 'buy' | 'sell' | 'withdraw' | 'redeem'; marketId?: string; tokenId?: string; shares?: string;
