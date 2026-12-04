@@ -210,7 +210,7 @@ export default function DepositScreen() {
               onPress={() => copy(address, 'address')}
               style={styles.action}
             />
-            <PillButton label="Share" icon="share-outline" tone="secondary" onPress={() => Share.share({ message: address })} />
+            <PillButton label="Share" icon="share-outline" tone="secondary" onPress={() => Share.share({ message: address })} style={styles.action} />
           </View>
           {deposit ? <DepositProgress state={state} journey={journey} network={deposit.network} asset={deposit.asset} /> : null}
         </Card>
