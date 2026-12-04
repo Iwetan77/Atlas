@@ -50,7 +50,7 @@ function AddMoneySheet({ visible, onClose }: { visible: boolean; onClose: () => 
       {
         key: 'wallet',
         title: 'Wallet or exchange',
-        subtitle: 'USDT or USDC from Binance, Bybit, OKX or any wallet',
+        subtitle: 'Binance, Bybit, OKX or any wallet',
         logos: [
           { symbol: 'USDC', url: null },
           {

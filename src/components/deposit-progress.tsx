@@ -1,67 +1,73 @@
-import { ActivityIndicator, View } from 'react-native';
+import { useState } from 'react';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 
-import type { DepositState } from '@/api/contract';
+import type { DepositJourney, DepositState } from '@/api/contract';
+import { DepositSteps } from '@/components/deposit-steps';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { colors, radii, spacing, themedStyles } from '@/theme';
 
-// What the deposit is doing now, one line at a time.
+// What the deposit is doing now, in a word or two.
 const NOW: Partial<Record<DepositState, string>> = {
-  processing: 'Received. Turning it into dollars…',
-  done: 'In your balance',
+  processing: 'Converting…',
+  done: 'Arrived',
 };
-const WAITING = 'Waiting for your deposit…';
 
 const TROUBLE: Partial<Record<DepositState, string>> = {
-  incomplete: 'Less than the minimum arrived. Send the rest to the same address and it will go through.',
-  refunded: 'This deposit couldn’t be converted, so it was returned to your NEAR account.',
-  failed: 'Something went wrong with this deposit. Contact support with the address above.',
+  incomplete: 'Less than the minimum arrived. Send the rest to this address.',
+  refunded: 'It couldn’t be converted, so it went back to your NEAR account.',
+  failed: 'Something went wrong. Contact support with this address.',
 };
 
-// A deposit's progress as a single line that changes as it moves: spinning until it's in, then ticked.
-export function DepositProgress({ state }: { state: DepositState }) {
+// A deposit's progress as one line that changes as it moves. Tapping it shows each step.
+export function DepositProgress({ state, journey, network, asset }: {
+  state: DepositState; journey: DepositJourney | null; network: string; asset: string;
+}) {
+  const [open, setOpen] = useState(false);
   const trouble = TROUBLE[state];
-  if (trouble) {
-    return (
-      <View style={[styles.box, styles.trouble]}>
-        <Icon name="alert-circle" size={20} color="danger" />
-        <Text color="danger" style={styles.flex}>
-          {trouble}
-        </Text>
-      </View>
-    );
-  }
   const done = state === 'done';
-  const line = NOW[state] ?? WAITING;
+  const line = trouble ?? NOW[state] ?? `Waiting for your ${asset}…`;
   return (
-    <View style={[styles.box, done && styles.done]} accessibilityLiveRegion="polite" accessibilityLabel={line}>
-      {done ? (
-        <Icon name="checkmark-circle" size={22} color="success" />
-      ) : (
-        <ActivityIndicator size="small" color={colors.accentPink} />
-      )}
-      <Text variant="bodyStrong" style={styles.flex}>
-        {line}
-      </Text>
-    </View>
+    <Pressable
+      onPress={() => setOpen((o) => !o)}
+      accessibilityRole="button"
+      accessibilityState={{ expanded: open }}
+      accessibilityLiveRegion="polite"
+      accessibilityLabel={`${line}. ${open ? 'Hide' : 'Show'} the steps`}
+      style={[styles.box, done && styles.done, trouble && styles.trouble]}>
+      <View style={styles.row}>
+        {trouble ? (
+          <Icon name="alert-circle" size={20} color="danger" />
+        ) : done ? (
+          <Icon name="checkmark-circle" size={20} color="success" />
+        ) : (
+          <ActivityIndicator size="small" color={colors.accentPink} />
+        )}
+        <Text variant={trouble ? 'body' : 'bodyStrong'} color={trouble ? 'danger' : 'textPrimary'} style={styles.flex}>
+          {line}
+        </Text>
+        <Icon name={open ? 'chevron-up' : 'chevron-down'} size={16} color="textSecondary" />
+      </View>
+      {open ? <DepositSteps journey={journey} network={network} /> : null}
+    </Pressable>
   );
 }
 
 const styles = themedStyles(() => ({
   box: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
     padding: spacing.md,
     borderRadius: radii.md,
     backgroundColor: colors.bgSurfaceAlt,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
   },
   done: {
     backgroundColor: colors.successDim,
   },
   trouble: {
-    alignItems: 'flex-start',
-    gap: spacing.sm,
     backgroundColor: colors.dangerDim,
   },
   flex: {
