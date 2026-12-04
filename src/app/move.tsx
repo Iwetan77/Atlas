@@ -110,7 +110,6 @@ export default function MoveScreen() {
     const q = phase.quote;
     return (
       <ResultView
-        moment="move"
         title={`${stealthMode ? hiddenMoney(q.receive.currency) : formatMoney(q.receive)} moved`}
         subtitle={`It's in your ${POCKETS[to].name.toLowerCase()} balance now.`}>
         {to === 'trading' ? (

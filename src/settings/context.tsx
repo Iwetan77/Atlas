@@ -13,8 +13,6 @@ export type Settings = {
   showEmptyPockets: boolean;
   // Promo banners the user closed.
   dismissedPromos: string[];
-  // Short sounds when money is sent, moved or saved.
-  sounds: boolean;
 };
 
 const DEFAULTS: Settings = {
@@ -23,7 +21,6 @@ const DEFAULTS: Settings = {
   stealthMode: false,
   showEmptyPockets: false,
   dismissedPromos: [],
-  sounds: true,
 };
 
 const KEY = 'atlas:settings:v1';

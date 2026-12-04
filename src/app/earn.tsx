@@ -96,7 +96,6 @@ export default function EarnScreen() {
     const q = phase.quote;
     return (
       <ResultView
-        moment={q.action === 'deposit' ? 'save' : undefined}
         title={q.action === 'deposit' ? `${formatMoney(q.amount)} is earning` : `${formatMoney(q.amount)} is back in your balance`}
         subtitle={q.action === 'deposit' ? `At ${q.apyPct}% a year right now. The rate moves with demand.` : 'Interest included.'}>
         <PillButton label="Done" onPress={() => router.navigate('/')} />

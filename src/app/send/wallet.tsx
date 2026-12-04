@@ -104,7 +104,6 @@ export default function WithdrawToWalletScreen() {
     const coins = `${formatTokenNumber(q.receive.amount)} ${q.receive.symbol}`;
     return (
       <ResultView
-        moment="send"
         title={phase.arrived ? 'Withdrawn' : 'On its way'}
         subtitle={
           phase.arrived
