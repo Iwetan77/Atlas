@@ -3,6 +3,7 @@ import { Modal, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDesktop } from '@/web/use-desktop';
 
+import { Field } from '@/components/ui/field';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { colors, type ColorToken, maxContentWidth, radii, spacing, themedStyles } from '@/theme';
@@ -31,6 +32,8 @@ export function SelectSheet<K extends string>({
   onChange,
   compact,
   centered,
+  searchable,
+  placeholder,
   moreLabel = 'See more',
 }: {
   title: string;
@@ -41,20 +44,30 @@ export function SelectSheet<K extends string>({
   compact?: boolean;
   // The compact pill sits in the middle instead of at the end.
   centered?: boolean;
+  // A search box over the list (long lists, e.g. countries).
+  searchable?: boolean;
+  // Shown in the field while `value` matches none of the items.
+  placeholder?: string;
   moreLabel?: string;
 }) {
   const insets = useSafeAreaInsets();
   const desktop = useDesktop();
   const [open, setOpen] = useState(false);
   const [showMore, setShowMore] = useState(false);
-  // The current choice always shows, even when it's one of the "more".
-  const shown = showMore ? items : items.filter((i) => !i.more || i.key === value);
-  const hidden = items.length - shown.length;
+  const [search, setSearch] = useState('');
+  const query = search.trim().toLowerCase();
+  // The current choice always shows, even when it's one of the "more". A search looks through all.
+  const shown = query
+    ? items.filter((i) => i.label.toLowerCase().includes(query) || i.key.toLowerCase() === query)
+    : showMore ? items : items.filter((i) => !i.more || i.key === value);
+  const hidden = query ? 0 : items.length - shown.length;
   const close = () => {
     setOpen(false);
     setShowMore(false);
+    setSearch('');
   };
-  const current = items.find((i) => i.key === value) ?? items[0];
+  const chosen = items.find((i) => i.key === value);
+  const current = chosen ?? (placeholder ? { key: value, label: placeholder } : items[0]);
   if (!current) return null;
   // One choice isn't a choice: show it, without the dropdown.
   if (items.length === 1) {
@@ -89,7 +102,9 @@ export function SelectSheet<K extends string>({
           <Pressable style={[styles.sheet, desktop && { borderRadius: 28, maxHeight: '85%', paddingTop: 24 }, { paddingBottom: insets.bottom + spacing.lg }]} onPress={() => {}}>
             <View style={styles.grabber} />
             <Text variant="heading">{title}</Text>
-            <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
+            {searchable ? <Field prefix={<Icon name="search" size={17} color="textDisabled" />} placeholder="Search" value={search}
+              onChangeText={setSearch} clearable autoCorrect={false} accessibilityLabel={`Search ${title.toLowerCase()}`} /> : null}
+            <ScrollView keyboardShouldPersistTaps="handled" style={styles.list} contentContainerStyle={styles.listContent}>
               {shown.map((item) => {
                 const selected = item.key === value;
                 return (

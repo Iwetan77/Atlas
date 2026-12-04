@@ -20,9 +20,11 @@ import { Card } from '@/components/ui/card';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { PillButton } from '@/components/ui/pill-button';
 import { Screen } from '@/components/ui/screen';
+import { Flag } from '@/components/ui/flag';
 import { SelectSheet } from '@/components/ui/select-sheet';
 import { Text } from '@/components/ui/text';
 import { CURRENCIES } from '@/format/currencies';
+import { COUNTRIES, currencyFor } from '@/onboarding/countries';
 import { currencySymbol, formatMoney, formatTokenNumber, HIDDEN, hiddenMoney } from '@/format/money';
 import { biometricsOn, biometry, disableBiometrics, enableBiometrics, type Biometry } from '@/security/biometrics';
 import { useSettings } from '@/settings/context';
@@ -68,7 +70,7 @@ export default function ProfileScreen() {
       reload();
     }, [reload]),
   );
-  const { displayCurrency, stealthMode, update } = useSettings();
+  const { country, displayCurrency, stealthMode, update } = useSettings();
   const light = useSyncExternalStore(subscribeTheme, themeName, themeName) === 'light';
   const gas = useBalance().data?.gas ?? [];
   const emails = useEmailSettings();
@@ -147,6 +149,23 @@ export default function ProfileScreen() {
         />
         <Divider />
         <View style={styles.rowStack}>
+          <RowLabel icon="earth-outline" title="Country" subtitle="Sets the currency your money shows in" />
+          <SelectSheet
+            title="Where are you from?"
+            searchable
+            placeholder="Choose your country"
+            value={country ?? ''}
+            onChange={(code) => update({ country: code, displayCurrency: currencyFor(code) })}
+            items={COUNTRIES.map(([code, name]) => ({
+              key: code,
+              label: name,
+              detail: currencyFor(code),
+              leadingNode: <Flag code={code} size={20} />,
+            }))}
+          />
+        </View>
+        <Divider />
+        <View style={styles.rowStack}>
           <RowLabel icon="cash-outline" title="Currency" subtitle="Balances and prices show in this currency" />
           <SelectSheet
             title="Currency"
@@ -156,7 +175,7 @@ export default function ProfileScreen() {
               key: c.code,
               label: c.label,
               detail: `${c.code} · ${currencySymbol(c.code).trim()}`,
-              leading: c.flag,
+              leadingNode: <Flag code={c.country} size={20} />,
             }))}
           />
         </View>

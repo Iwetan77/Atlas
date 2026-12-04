@@ -1,5 +1,5 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { ActivityIndicator, Modal, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Modal, Platform, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { engineGet } from '@/api/client';
@@ -141,6 +141,17 @@ function PinSession({ person, children }: { person: string | null; children: Rea
   useEffect(() => {
     if (mine && userId) rememberPinReady(userId, mine.configured && !!mine.handle);
   }, [mine, userId]);
+  // On the website the address bar says /onboarding while setup shows (not the page it covers, e.g.
+  // /add-bank), and goes back to that page's address once it's done.
+  const onboarding = setup && !!mine;
+  useEffect(() => {
+    if (!onboarding || Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const before = window.location.pathname + window.location.search + window.location.hash;
+    if (window.location.pathname !== '/onboarding') window.history.replaceState(window.history.state, '', '/onboarding');
+    return () => {
+      if (window.location.pathname === '/onboarding') window.history.replaceState(window.history.state, '', before === '/onboarding' ? '/' : before);
+    };
+  }, [onboarding]);
   return (
     <Context.Provider value={{ request, reload }}>
       {setup ? !mine ? (
