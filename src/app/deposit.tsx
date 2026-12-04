@@ -1,7 +1,7 @@
 import * as Clipboard from 'expo-clipboard';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Share, View } from 'react-native';
+import { Pressable, Share, View } from 'react-native';
 import QRCodeStyled from 'react-native-qrcode-styled';
 
 import { engineGet, enginePost, SAFE_TO_REPLAY } from '@/api/client';
@@ -10,9 +10,9 @@ import { errorMessage, useAtlasAuth } from '@/auth/context';
 import { AmountInput } from '@/components/amount-input';
 import { MoneyError } from '@/components/money-error';
 import { BackHeader } from '@/components/ui/back-header';
-import { DepositJourney } from '@/components/deposit-journey';
 import { DepositProgress } from '@/components/deposit-progress';
 import { Card } from '@/components/ui/card';
+import { Icon } from '@/components/ui/icon';
 import { PillButton } from '@/components/ui/pill-button';
 import { Screen } from '@/components/ui/screen';
 import { TokenChainLogo } from '@/components/token-chain-logo';
@@ -28,8 +28,8 @@ import { colors, radii, spacing, themedStyles } from '@/theme';
 // that turns what arrives into USDC in Spendable.
 const LOGOS = 'https://cdn.layerswap.io/layerswap';
 const OWN: { id: 'base' | 'solana'; label: string; network: string; chainIcon: string; lands: string }[] = [
-  { id: 'base', label: 'USDC on Base', network: 'Base', chainIcon: `${LOGOS}/networks/base_mainnet.png`, lands: 'Lands in your spendable balance' },
-  { id: 'solana', label: 'USDC on Solana', network: 'Solana', chainIcon: `${LOGOS}/networks/solana_mainnet.png`, lands: 'Lands in your trading balance' },
+  { id: 'base', label: 'USDC on Base', network: 'Base', chainIcon: `${LOGOS}/networks/base_mainnet.png`, lands: 'Spendable' },
+  { id: 'solana', label: 'USDC on Solana', network: 'Solana', chainIcon: `${LOGOS}/networks/solana_mainnet.png`, lands: 'Trading' },
 ];
 
 // Receive money from a wallet or an exchange, on the network the user picks. Chain names show only
@@ -45,7 +45,7 @@ export default function DepositScreen() {
   const [journey, setJourney] = useState<Journey | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<'address' | 'amount' | null>(null);
   const { from } = useLocalSearchParams<{ from?: string }>();
   const openAddMoney = useAddMoney();
 
@@ -117,32 +117,43 @@ export default function DepositScreen() {
     }
   };
 
-  const copy = async (value: string) => {
+  const copy = async (value: string, what: 'address' | 'amount') => {
     await Clipboard.setStringAsync(value);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    setCopied(what);
+    setTimeout(() => setCopied((c) => (c === what ? null : c)), 2000);
   };
+
+  // What arrives, what it costs, how long: one line under the amount to send.
+  const fee = deposit?.sendValue && deposit.sendValue.currency === deposit.receive.currency
+    ? Number(deposit.sendValue.amount) - Number(deposit.receive.amount) : 0;
+  const facts = deposit ? [
+    `You get ≈ ${formatMoney(deposit.receive)}`,
+    fee > 0 ? `fee ${formatMoney({ amount: String(fee), currency: deposit.receive.currency })}` : null,
+    deposit.timeEstimateSec ? `~${Math.max(1, Math.round(deposit.timeEstimateSec / 60))} min` : null,
+  ].filter(Boolean).join(' · ') : '';
+  const only = deposit ? `${deposit.asset} on ${deposit.network}` : own?.label;
 
   return (
     <Screen>
-      <BackHeader title="Wallet or exchange" />
+      <BackHeader title="Deposit" />
       <SelectSheet
-        title="Which network are you sending on?"
+        compact
+        centered
+        title="Network"
         value={picked}
         onChange={choose}
-        moreLabel="More networks and coins"
+        moreLabel="More coins"
         items={[
           ...OWN.map((o) => ({
             key: o.id,
             label: o.label,
             detail: o.lands,
-            leadingNode: <TokenChainLogo symbol="USDC" iconUrl={null} chainIconUrl={o.chainIcon} />,
+            leadingNode: <TokenChainLogo symbol="USDC" iconUrl={null} chainIconUrl={o.chainIcon} size={28} />,
           })),
           ...networks.map((n) => ({
             key: n.id,
             label: n.label,
-            detail: n.asset === 'USDC' || n.asset === 'USDT' ? 'Arrives as dollars you can spend' : 'Turned into dollars you can spend',
-            leadingNode: <TokenChainLogo symbol={n.asset} iconUrl={n.assetIcon} chainIconUrl={n.chainIcon} />,
+            leadingNode: <TokenChainLogo symbol={n.asset} iconUrl={n.assetIcon} chainIconUrl={n.chainIcon} size={28} />,
             more: n.featured === false,
           })),
         ]}
@@ -150,45 +161,28 @@ export default function DepositScreen() {
 
       {other && !deposit ? (
         <Card style={styles.card}>
-          <AmountInput label="How much do you want to add?" value={amount} onChange={setAmount} currency={displayCurrency} />
+          <AmountInput label="Amount" value={amount} onChange={setAmount} currency={displayCurrency} />
           {problem ? <MoneyError message={problem} /> : null}
-          <PillButton label="Get deposit address" loading={busy} disabled={!(Number(amount) > 0)} onPress={getAddress} />
+          <PillButton label="Get address" loading={busy} disabled={!(Number(amount) > 0)} onPress={getAddress} />
         </Card>
       ) : null}
 
       {address && (own || deposit) ? (
         <Card style={styles.card}>
           {deposit ? (
-            <>
-              <Text variant="heading">
-                Send {deposit.sendAmount} {deposit.asset} on {deposit.network}
-              </Text>
-              <Text color="textSecondary">
-                Anything from {deposit.minAmount} {deposit.asset} counts. You’ll get about {formatMoney(deposit.receive)}
-                {deposit.timeEstimateSec ? `, usually within ${Math.max(1, Math.round(deposit.timeEstimateSec / 60))} min of it arriving` : ''}.
-              </Text>
-              {/* What the move costs, plainly: what's sent less what lands. On small deposits the fixed
-                  fees are a big share. */}
-              {deposit.sendValue && deposit.sendValue.currency === deposit.receive.currency &&
-              Number(deposit.sendValue.amount) > Number(deposit.receive.amount) ? (
-                <Text variant="caption" color="textSecondary">
-                  Fees, included in what you send: about{' '}
-                  {formatMoney({
-                    amount: String(Number(deposit.sendValue.amount) - Number(deposit.receive.amount)),
-                    currency: deposit.receive.currency,
-                  })}
-                  {(Number(deposit.sendValue.amount) - Number(deposit.receive.amount)) / Number(deposit.sendValue.amount) > 0.05
-                    ? '. They’re mostly fixed, so bigger deposits pay a smaller share.'
-                    : ''}
-                </Text>
-              ) : null}
-            </>
-          ) : (
-            <>
-              <Text variant="bodyStrong">{own?.label}</Text>
-              <Text variant="caption" color="textSecondary">{own?.lands}</Text>
-            </>
-          )}
+            <View style={styles.hero}>
+              <Text variant="label" color="textSecondary">Send exactly</Text>
+              <Pressable
+                onPress={() => copy(deposit.sendAmount, 'amount')}
+                accessibilityRole="button"
+                accessibilityLabel={`Copy amount ${deposit.sendAmount} ${deposit.asset}`}
+                style={styles.amount}>
+                <Text variant="title" selectable>{deposit.sendAmount} {deposit.asset}</Text>
+                <Icon name={copied === 'amount' ? 'checkmark-circle' : 'copy-outline'} size={18} color={copied === 'amount' ? 'success' : 'textSecondary'} />
+              </Pressable>
+              <Text variant="caption" color="textSecondary" style={styles.center}>{facts}</Text>
+            </View>
+          ) : null}
           <View style={styles.qr}>
             <QRCodeStyled
               data={address}
@@ -200,33 +194,37 @@ export default function DepositScreen() {
               innerEyesOptions={{ borderRadius: 3, color: colors.textOnLight }}
             />
           </View>
-          <Text selectable variant="caption" style={styles.address}>
+          <Text selectable variant="caption" color="textSecondary" style={styles.center}>
             {address}
           </Text>
           {deposit?.memo ? (
-            <Text selectable variant="bodyStrong" style={styles.address}>
+            <Text selectable variant="bodyStrong" style={styles.center}>
               Memo (required): {deposit.memo}
             </Text>
           ) : null}
           <View style={styles.actions}>
             <PillButton
-              label={copied ? 'Copied' : 'Copy'}
-              icon={copied ? 'checkmark-circle' : 'copy-outline'}
-              tone={copied ? 'success' : 'primary'}
-              onPress={() => copy(address)}
+              label={copied === 'address' ? 'Copied' : 'Copy'}
+              icon={copied === 'address' ? 'checkmark-circle' : 'copy-outline'}
+              tone={copied === 'address' ? 'success' : 'primary'}
+              onPress={() => copy(address, 'address')}
               style={styles.action}
             />
-            <PillButton label="Share" tone="secondary" onPress={() => Share.share({ message: address })} style={styles.action} />
+            <PillButton label="Share" icon="share-outline" tone="secondary" onPress={() => Share.share({ message: address })} style={styles.action} />
           </View>
-          {deposit ? <DepositProgress state={state} /> : null}
-          {deposit ? <DepositJourney journey={journey} network={deposit.network} /> : null}
-          <Text variant="caption" color="textSecondary">
-            Only send {deposit ? `${deposit.asset} on ${deposit.network}` : own?.label} to this address. Anything else may be lost.
-            {deposit ? ' Use it within 2 hours of getting it.' : ''}
-          </Text>
+          {deposit ? <DepositProgress state={state} journey={journey} network={deposit.network} asset={deposit.asset} /> : null}
         </Card>
       ) : own ? (
-        <Text color="textSecondary">Setting up your wallet…</Text>
+        <Text color="textSecondary" style={styles.center}>Setting up your wallet…</Text>
+      ) : null}
+
+      {only && (own || deposit) ? (
+        <View style={styles.note}>
+          <Icon name="alert-circle-outline" size={16} color="textSecondary" />
+          <Text variant="caption" color="textSecondary">
+            Only {only}{deposit ? ' · expires in 2 h' : ''}
+          </Text>
+        </View>
       ) : null}
     </Screen>
   );
@@ -242,8 +240,23 @@ const styles = themedStyles(() => ({
     borderRadius: radii.md,
     padding: spacing.sm,
   },
-  address: {
+  hero: {
+    alignItems: 'center',
+    gap: spacing.xxs,
+  },
+  amount: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  center: {
     textAlign: 'center',
+  },
+  note: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
   },
   actions: {
     flexDirection: 'row',

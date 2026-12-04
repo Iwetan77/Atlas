@@ -30,6 +30,7 @@ export function SelectSheet<K extends string>({
   value,
   onChange,
   compact,
+  centered,
   moreLabel = 'See more',
 }: {
   title: string;
@@ -38,6 +39,8 @@ export function SelectSheet<K extends string>({
   onChange: (key: K) => void;
   // A small pill (flag + label) instead of a full-width field, e.g. in a sheet's header.
   compact?: boolean;
+  // The compact pill sits in the middle instead of at the end.
+  centered?: boolean;
   moreLabel?: string;
 }) {
   const insets = useSafeAreaInsets();
@@ -68,10 +71,10 @@ export function SelectSheet<K extends string>({
         onPress={() => setOpen(true)}
         accessibilityRole="button"
         accessibilityLabel={`${title}: ${current.label}`}
-        style={({ pressed }) => [compact ? styles.pill : styles.field, pressed && styles.pressed]}>
+        style={({ pressed }) => [compact ? styles.pill : styles.field, compact && centered && styles.centered, pressed && styles.pressed]}>
         {compact ? (
           <>
-            {current.leading ? <Text style={styles.pillLeading}>{current.leading}</Text> : null}
+            {current.leadingNode ?? (current.leading ? <Text style={styles.pillLeading}>{current.leading}</Text> : null)}
             <Text variant="label">{current.label}</Text>
           </>
         ) : (
@@ -168,6 +171,12 @@ const styles = themedStyles(() => ({
     borderRadius: radii.pill,
     borderWidth: 1.5,
     borderColor: colors.border,
+  },
+  centered: {
+    alignSelf: 'center',
+    gap: spacing.sm,
+    paddingVertical: spacing.sm,
+    paddingLeft: spacing.sm,
   },
   pillLeading: {
     fontSize: 16,
