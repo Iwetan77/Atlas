@@ -12,7 +12,7 @@ import { Icon } from '@/components/ui/icon';
 import { PillButton } from '@/components/ui/pill-button';
 import { useAndroidKeyboardRoom } from '@/components/ui/screen-base';
 import { Text } from '@/components/ui/text';
-import { COUNTRIES, countryName, currencyFor, CURRENCY_NAMES, guessCountry } from '@/onboarding/countries';
+import { COUNTRIES, countryName, currencyFor, currencyName, guessCountry } from '@/onboarding/countries';
 import { PinPad } from '@/security/pin-pad';
 import { useSettings } from '@/settings/context';
 import { colors, fonts, radii, spacing, themedStyles } from '@/theme';
@@ -110,7 +110,7 @@ export function PinSetup({ handle: initialHandle, displayName = null, onDone, ch
       <PillButton label="Continue" disabled={!first.trim()} onPress={saveName} />
     </Question>;
     if (step === 'country') return <Question title="Where are you from?"
-      description={currency && home ? `Atlas shows your money in your own currency: ${CURRENCY_NAMES[currency]} for ${home}.`
+      description={currency && home ? `Atlas shows your money in your own currency: ${currencyName(currency)} for ${home}.`
         : 'Atlas shows your money in your own currency.'}>
       <Field prefix={<Icon name="search" size={17} color="textDisabled" />} placeholder="Search" value={search}
         onChangeText={setSearch} clearable autoCorrect={false} accessibilityLabel="Search countries" style={styles.input} />

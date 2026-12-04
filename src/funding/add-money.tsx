@@ -87,6 +87,8 @@ function AddMoneySheet({ visible, onClose }: { visible: boolean; onClose: () => 
           <SelectSheet
             title="Currency"
             compact
+            searchable
+            placeholder="Choose a currency"
             value={displayCurrency}
             onChange={(code) => update({ displayCurrency: code })}
             items={CURRENCIES.map((c) => ({

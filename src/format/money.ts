@@ -1,14 +1,5 @@
 import type { DisplayCurrency, Money } from '@/api/contract';
-
-const LOCALES: Record<DisplayCurrency, string> = {
-  NGN: 'en-NG',
-  USD: 'en-US',
-  EUR: 'en-IE',
-  GBP: 'en-GB',
-  KES: 'en-KE',
-  GHS: 'en-GH',
-  ZAR: 'en-ZA',
-};
+import { currencyInfo } from '@/format/currencies';
 
 // Constructing an Intl formatter for every market row is costly on native. The finite
 // currency/precision combinations share their formatter across list renders.
@@ -17,10 +8,11 @@ function numberFormat(currency: DisplayCurrency, smallPrice = false) {
   const key = currency + (smallPrice ? ':price' : ':money');
   let formatter = FORMATTERS.get(key);
   if (!formatter) {
-    formatter = new Intl.NumberFormat(LOCALES[currency], {
+    const { country, decimals } = currencyInfo(currency);
+    formatter = new Intl.NumberFormat(`en-${country === 'EU' ? 'IE' : country}`, {
       style: 'currency',
       currency,
-      ...(smallPrice ? { maximumSignificantDigits: 4 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+      ...(smallPrice ? { maximumSignificantDigits: 4 } : { minimumFractionDigits: decimals, maximumFractionDigits: decimals }),
     });
     FORMATTERS.set(key, formatter);
   }
@@ -56,20 +48,10 @@ export function formatTokenAmount(amount: string, symbol: string): string {
 
 export const HIDDEN = '••••';
 
-// Spelled out rather than read from Intl: Hermes on iOS has no NumberFormat.formatToParts.
-const SYMBOLS: Record<DisplayCurrency, string> = {
-  NGN: '₦',
-  USD: '$',
-  EUR: '€',
-  GBP: '£',
-  KES: 'KSh',
-  GHS: 'GH₵',
-  ZAR: 'R',
-};
-
 // "₦", "$", "KSh"… for amount inputs that show the symbol beside a bare number.
+// Spelled out rather than read from Intl: Hermes on iOS has no NumberFormat.formatToParts.
 export function currencySymbol(currency: DisplayCurrency): string {
-  return SYMBOLS[currency] ?? currency;
+  return currencyInfo(currency).symbol;
 }
 
 // Unit prices: memecoins trade far below 1, so small prices keep significant digits

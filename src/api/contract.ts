@@ -127,7 +127,11 @@ export type ExecutionPlan = {
 // GET /v1/balance?currency=NGN with `Authorization: Bearer <Privy access token>`.
 // The engine resolves the user's wallets from the token; the app never sends addresses.
 
-export type DisplayCurrency = 'NGN' | 'USD' | 'EUR' | 'GBP' | 'ZAR' | 'KES' | 'GHS';
+export type DisplayCurrency =
+  'NGN' | 'USD' | 'EUR' | 'GBP' | 'ZAR' | 'KES' | 'GHS'
+  | 'XOF' | 'XAF' | 'EGP' | 'MAD' | 'UGX' | 'TZS' | 'RWF' | 'ZMW' | 'ETB'
+  | 'CAD' | 'AUD' | 'CHF' | 'SEK' | 'NOK' | 'DKK' | 'PLN' | 'TRY' | 'AED' | 'SAR'
+  | 'INR' | 'PKR' | 'PHP' | 'IDR' | 'JPY' | 'CNY' | 'SGD' | 'HKD' | 'BRL' | 'MXN';
 
 // Decimal strings throughout so money never passes through floating point on the way in.
 export type Money = { amount: string; currency: DisplayCurrency };

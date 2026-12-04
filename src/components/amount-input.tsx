@@ -4,19 +4,10 @@ import { Platform, Pressable, TextInput, View } from 'react-native';
 import type { DisplayCurrency } from '@/api/contract';
 import { Card } from '@/components/ui/card';
 import { Text } from '@/components/ui/text';
+import { currencyInfo } from '@/format/currencies';
 import { currencySymbol, formatMoney, groupDigits } from '@/format/money';
 import { colors, radii, spacing, type as typeScale, themedStyles } from '@/theme';
 
-// Quick picks per display currency, roughly the same spend everywhere.
-const QUICK: Record<DisplayCurrency, number[]> = {
-  NGN: [5_000, 10_000, 50_000],
-  USD: [5, 10, 50],
-  EUR: [5, 10, 50],
-  GBP: [5, 10, 50],
-  KES: [500, 1_000, 5_000],
-  GHS: [50, 100, 500],
-  ZAR: [100, 200, 1_000],
-};
 
 // Raw decimal string in and out ("10000.5"); shown grouped ("10,000.5") with the currency symbol.
 // `onMax`: a Max chip first (e.g. selling everything held), for the screen to fill in.
@@ -96,7 +87,7 @@ export function AmountInput({
                 </Pressable>
               );
             })
-          : QUICK[currency].map((q) => (
+          : currencyInfo(currency).quick.map((q) => (
               <Pressable key={q} onPress={() => onChange(String(q))} style={styles.chip}>
                 <Text variant="label">{formatMoney({ amount: String(q), currency }).replace(/\.00$/, '')}</Text>
               </Pressable>

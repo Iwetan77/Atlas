@@ -58,7 +58,7 @@ export function SelectSheet<K extends string>({
   const query = search.trim().toLowerCase();
   // The current choice always shows, even when it's one of the "more". A search looks through all.
   const shown = query
-    ? items.filter((i) => i.label.toLowerCase().includes(query) || i.key.toLowerCase() === query)
+    ? items.filter((i) => i.label.toLowerCase().includes(query) || i.key.toLowerCase().includes(query))
     : showMore ? items : items.filter((i) => !i.more || i.key === value);
   const hidden = query ? 0 : items.length - shown.length;
   const close = () => {
