@@ -94,7 +94,7 @@ export default function SendToFriendScreen() {
 
   if (phase.kind === 'done') {
     return (
-      <ResultView title={phase.label} subtitle="It's already in their Atlas balance.">
+      <ResultView moment="send" title={phase.label} subtitle="It's already in their Atlas balance.">
         <PillButton label="Done" onPress={() => router.navigate('/')} />
       </ResultView>
     );

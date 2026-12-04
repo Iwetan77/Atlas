@@ -97,23 +97,24 @@ function LockScreen({ userId, handle, requirePin, onUnlock }: { userId: string; 
   const on = !requirePin && biometricsOn(userId);
   const prompted = useRef(false);
 
-  const tryBiometrics = useCallback(async () => {
+  // `quiet`: started by itself on opening. If it doesn't work (a browser that wants a tap first),
+  // the PIN and the Face ID button are just there, with no error.
+  const tryBiometrics = useCallback(async (quiet = false) => {
     if (requirePin) return;
     setProblem(null);
     if (await unlockWithBiometrics(userId)) onUnlock();
-    else setProblem('Didn’t work. Try again or use your PIN.');
+    else if (!quiet) setProblem('Didn’t work. Try again or use your PIN.');
   }, [userId, requirePin, onUnlock]);
 
   useEffect(() => {
     let live = true;
     void biometry().then((b) => { if (live) setBio(b); });
-    // On a phone app, straight to Face ID / fingerprint when it's on; the PIN pad stays underneath for
-    // when it fails. In a browser (the iPhone Home Screen app) the passkey prompt only works after a
-    // tap: asked by itself, iOS flashed its password sheet and closed it. There it waits for the
-    // "Use Face ID" button.
-    if (on && Platform.OS !== 'web' && !prompted.current) {
+    // Straight to Face ID / fingerprint when it's on, like other apps; the PIN pad stays underneath for
+    // when it fails or is cancelled. A browser may want a tap first: then the "Unlock with Face ID"
+    // button below does it.
+    if (on && !prompted.current) {
       prompted.current = true;
-      void tryBiometrics();
+      void tryBiometrics(true);
     }
     return () => { live = false; };
   }, [on, tryBiometrics]);
