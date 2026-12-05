@@ -191,8 +191,8 @@ export default function ProfileScreen() {
           </View>
           <Card style={styles.group}>
             <Text variant="caption" color="textSecondary">
-              A little SOL and ETH pays the network fees when your money moves. Atlas fills it from your
-              cash only when it runs out, so you never have to. It&apos;s your money and counts in your balance.
+              A little SOL and ETH covers network fees when your money moves. When it runs low, Atlas tops
+              it up from your cash.
             </Text>
             {gas.map((tank) => (
               <View key={tank.chain} style={styles.row}>
