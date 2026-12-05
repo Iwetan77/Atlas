@@ -137,6 +137,15 @@ export async function setFavorite(token: Token, bankCode: string, accountNumber:
   ).recipients;
 }
 
+// Atlas Friends you've starred or paid, newest first.
+export type AtlasFriend = { handle: string; displayName: string | null; avatar: string | null; favorite: boolean; lastUsedAtUnixMs: number };
+export async function listFriends(token: Token): Promise<AtlasFriend[]> {
+  return (await engineGet<{ friends: AtlasFriend[] }>('/v1/friends', await token())).friends;
+}
+export async function starFriend(token: Token, handle: string, favorite: boolean): Promise<AtlasFriend[]> {
+  return (await enginePost<{ friends: AtlasFriend[] }>('/v1/friends', await token(), { handle, favorite }, SAFE_TO_REPLAY)).friends;
+}
+
 export async function requestSendQuote(token: Token, req: SendQuoteRequest): Promise<SendQuote> {
   return enginePost<SendQuote>('/v1/sends/quote', await token(), req, SAFE_TO_REPLAY);
 }
