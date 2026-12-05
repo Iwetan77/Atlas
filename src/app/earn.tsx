@@ -155,6 +155,7 @@ export default function EarnScreen() {
       {options && option ? (
         <SelectSheet
           title="Where it earns"
+          searchable={options.length > 6}
           value={option.optionId}
           onChange={choose}
           items={options.map((o) => {
