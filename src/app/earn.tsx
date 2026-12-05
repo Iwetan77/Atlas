@@ -7,7 +7,6 @@ import type { EarnAction, EarnQuote } from '@/api/contract';
 import { executeEarnQuote, requestEarnQuote, useEarn } from '@/api/earn';
 import { StillSettling, useRunIntent } from '@/api/intents';
 import { useLiveQuote } from '@/api/use-live-quote';
-import { useBalance } from '@/api/balance';
 import { useAtlasAuth } from '@/auth/context';
 import { AmountInput } from '@/components/amount-input';
 import { ResultView } from '@/components/result-view';
@@ -21,6 +20,7 @@ import { SelectSheet } from '@/components/ui/select-sheet';
 import { Text } from '@/components/ui/text';
 import { MoneyError } from '@/components/money-error';
 import { type Part, Projection } from '@/components/savings/projection';
+import { currencyInfo } from '@/format/currencies';
 import { formatMoney, hiddenMoney } from '@/format/money';
 import { useSettings } from '@/settings/context';
 import { friendlyTxError } from '@/signing/errors';
@@ -47,7 +47,6 @@ export default function EarnScreen() {
   const { getAccessToken } = useAtlasAuth();
   const { displayCurrency, stealthMode, update } = useSettings();
   const { options, positions, reload } = useEarn();
-  const { data: balance } = useBalance();
   const runIntent = useRunIntent();
   const [picked, setPicked] = useState<string | null>(null);
   const option = options?.find((o) => o.optionId === picked) ?? options?.[0];
@@ -122,8 +121,8 @@ export default function EarnScreen() {
   // about $100 in their currency.
   const parts: Part[] = (positions ?? []).map((p) => ({ amount: Number(p.value.amount), apyPct: Number(p.apyPct) }));
   if (action === 'deposit' && value > 0 && option) parts.push({ amount: value, apyPct: Number(option.apyPct) });
-  const perDollar = balance && Number(balance.totalUsd) > 0 ? Number(balance.total.amount) / Number(balance.totalUsd) : displayCurrency === 'USD' ? 1 : 0;
-  const example = !parts.length && option && perDollar > 0 ? Math.round(100 * perDollar) : undefined;
+  // Before anything is saved or typed: a round amount people save in their currency (₦100,000, $100).
+  const example = !parts.length && option ? currencyInfo(displayCurrency).quick[2] * 2 : undefined;
 
   return (
     <Screen>
@@ -148,7 +147,8 @@ export default function EarnScreen() {
 
       {option && (parts.length || example) ? (
         <Projection parts={example ? [{ amount: example, apyPct: Number(option.apyPct) }] : parts}
-          currency={displayCurrency} stealth={stealthMode} example={example} />
+          currency={displayCurrency} stealth={stealthMode} example={example}
+          adding={action === 'deposit' && value > 0 ? value : undefined} />
       ) : null}
 
       <Text variant="overline" color="textSecondary">Where it earns</Text>
