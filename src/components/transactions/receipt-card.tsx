@@ -67,6 +67,8 @@ function route(r: TransactionReceipt): { from: Stop; to: Stop } | null {
       return { from: SPENDABLE, to: TRADING };
     case 'move_to_spendable':
       return { from: TRADING, to: SPENDABLE };
+    case 'move_from_arc':
+      return { from: { name: 'Cash on Arc', detail: null, icon: 'wallet-outline' }, to: SPENDABLE };
     default:
       return null;
   }
