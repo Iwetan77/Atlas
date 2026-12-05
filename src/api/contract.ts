@@ -67,8 +67,8 @@ export type UnsignedTx =
   | {
       // EVM chains the embedded wallet signs on. Base is the default; Ethereum covers L1 legs (e.g.
       // bridging); Monad is where MON is sold from.
-      chain: 'base' | 'ethereum' | 'monad' | 'polygon';
-      // The exact network: 8453 Base, 1 Ethereum, 143 Monad, 137 Polygon. Required: the app refuses a plan for a
+      chain: 'base' | 'ethereum' | 'monad' | 'polygon' | 'arc';
+      // The exact network: 8453 Base, 1 Ethereum, 143 Monad, 137 Polygon, 5042 Arc. Required: the app refuses a plan for a
       // network it doesn't sign on rather than guessing.
       chainId: number;
       to: `0x${string}`;
@@ -179,7 +179,8 @@ export type GasTank = { chain: Chain; symbol: string; amount: string; value: Mon
 // POST /v1/moves/quote { direction, amount: Money, all? } → MoveQuote (the amount is what arrives;
 // with `all`, everything in the balance it leaves). POST /v1/moves/quotes/{quoteId}/execute →
 // ExecutionPlan (kind 'move').
-export type MoveDirection = 'to_trading' | 'to_spendable';
+// 'from_arc': cash on Arc into Spendable (over CCTP; a little slower).
+export type MoveDirection = 'to_trading' | 'to_spendable' | 'from_arc';
 export type MoveQuote = {
   quoteId: string;
   direction: MoveDirection;
