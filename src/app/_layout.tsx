@@ -217,6 +217,8 @@ function RootStack() {
         <Stack.Screen name="send/bank" />
         <Stack.Screen name="send/link" />
         <Stack.Screen name="send/wallet" />
+        <Stack.Screen name="send/payout" />
+        <Stack.Screen name="send/abroad" />
         <Stack.Screen name="handle" />
         <Stack.Screen name="payment-pin" />
       </Stack.Protected>
