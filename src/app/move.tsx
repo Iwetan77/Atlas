@@ -6,7 +6,7 @@ import { useBalance } from '@/api/balance';
 import type { Money, MoveDirection, MoveQuote } from '@/api/contract';
 import { StillSettling, useRunIntent } from '@/api/intents';
 import { executeMove, requestMoveQuote } from '@/api/moves';
-import { spendableAmount, tradingAmount } from '@/api/pockets';
+import { arcAmount, spendableAmount, tradingAmount } from '@/api/pockets';
 import { useLiveQuote } from '@/api/use-live-quote';
 import { useAtlasAuth } from '@/auth/context';
 import { AmountInput } from '@/components/amount-input';
@@ -33,10 +33,13 @@ type Phase =
   | { kind: 'done'; quote: MoveQuote }
   | { kind: 'failed'; message: string };
 
-const POCKETS: Record<'spendable' | 'trading', { name: string; icon: IconName; uses: string }> = {
+type Pocket = 'spendable' | 'trading' | 'arc';
+const POCKETS: Record<Pocket, { name: string; icon: IconName; uses: string }> = {
   spendable: { name: 'Spendable', icon: 'wallet-outline', uses: 'Send, cash out, save' },
   trading: { name: 'Trading', icon: 'trending-up', uses: 'Trade, perps, predictions' },
+  arc: { name: 'Arc', icon: 'wallet-outline', uses: '' },
 };
+const DIRECTIONS: MoveDirection[] = ['to_trading', 'to_spendable', 'from_arc'];
 
 // Moving cash between the user's own two balances: Spendable (sends, cash-outs, savings) and Trading
 // (trades, perps, predictions). One amount, the fee on top, one confirm, a few seconds.
@@ -48,7 +51,7 @@ export default function MoveScreen() {
   const runIntent = useRunIntent();
   const addMoney = useAddMoney();
   const withdraw = useWithdraw();
-  const [direction, setDirection] = useState<MoveDirection>(params.direction === 'to_spendable' ? 'to_spendable' : 'to_trading');
+  const [direction, setDirection] = useState<MoveDirection>(() => DIRECTIONS.find((d) => d === params.direction) ?? 'to_trading');
   const [amount, setAmount] = useState(() => (Number(params.amount) > 0 ? Number(params.amount).toFixed(2) : ''));
   // Max: everything in the balance it leaves; the engine takes the fee out of it.
   const [all, setAll] = useState(false);
@@ -57,9 +60,12 @@ export default function MoveScreen() {
   const data = balance.data;
   const spendable = data ? spendableAmount(data) : null;
   const trading = data ? tradingAmount(data) : null;
-  const from = direction === 'to_trading' ? 'spendable' : 'trading';
-  const to = direction === 'to_trading' ? 'trading' : 'spendable';
-  const available = from === 'spendable' ? spendable : trading;
+  const amounts: Record<Pocket, number | null> = { spendable, trading, arc: data ? arcAmount(data) : null };
+  const from: Pocket = direction === 'to_trading' ? 'spendable' : direction === 'from_arc' ? 'arc' : 'trading';
+  const to: Pocket = direction === 'to_trading' ? 'trading' : 'spendable';
+  const available = amounts[from];
+  // Arc cash only moves one way: into Spendable.
+  const fromArc = direction === 'from_arc';
   const value = Number(amount) || 0;
   const show = (n: number | null) =>
     n === null ? '…' : stealthMode ? hiddenMoney(displayCurrency) : formatMoney({ amount: n.toFixed(2), currency: displayCurrency });
@@ -131,32 +137,32 @@ export default function MoveScreen() {
       <BackHeader title="Move money" />
 
       <View style={styles.pockets}>
-        <PocketTile label="From" pocket={from} amount={show(from === 'spendable' ? spendable : trading)} />
+        <PocketTile label="From" pocket={from} amount={show(amounts[from])} />
         <Pressable
           onPress={flip}
-          disabled={busy}
+          disabled={busy || fromArc}
           hitSlop={8}
           accessibilityRole="button"
           accessibilityLabel={`Switch: move from ${POCKETS[to].name} to ${POCKETS[from].name}`}
           style={({ pressed }) => [styles.swap, pressed && styles.swapPressed]}>
           <Icon name="swap-horizontal" size={20} color="textOnAccent" />
         </Pressable>
-        <PocketTile label="To" pocket={to} amount={show(to === 'spendable' ? spendable : trading)} />
+        <PocketTile label="To" pocket={to} amount={show(amounts[to])} />
       </View>
 
       {empty ? (
         <Card style={styles.empty}>
           <Text variant="bodyStrong">
-            {from === 'spendable' ? 'Your spendable balance is empty' : 'Nothing in your trading balance yet'}
+            {from === 'spendable' ? 'Your spendable balance is empty' : from === 'arc' ? 'Nothing on Arc' : 'Nothing in your trading balance yet'}
           </Text>
-          <Text color="textSecondary">
+          {fromArc ? null : <Text color="textSecondary">
             {from === 'spendable'
               ? 'Add money first. It lands in Spendable, then you can move it here to trade.'
               : 'Add money from Spendable to trade. What you make here can move back any time.'}
-          </Text>
+          </Text>}
           {from === 'spendable' ? (
             <PillButton label="Add money" icon="add" size="sm" onPress={addMoney} style={styles.start} />
-          ) : (
+          ) : fromArc ? null : (
             <PillButton label="Add to trading" icon="swap-horizontal" size="sm" onPress={flip} style={styles.start} />
           )}
         </Card>
@@ -202,7 +208,7 @@ export default function MoveScreen() {
           {phase.kind === 'settling' ? (
             <View style={styles.busy}>
               <ActivityIndicator color={colors.accentPink} />
-              <Text color="textSecondary">Moving your money… a few seconds</Text>
+              <Text color="textSecondary">Moving your money… {fromArc ? 'under a minute' : 'a few seconds'}</Text>
             </View>
           ) : null}
 
@@ -222,7 +228,7 @@ export default function MoveScreen() {
   );
 }
 
-function PocketTile({ label, pocket, amount }: { label: string; pocket: 'spendable' | 'trading'; amount: string }) {
+function PocketTile({ label, pocket, amount }: { label: string; pocket: Pocket; amount: string }) {
   const p = POCKETS[pocket];
   return (
     <View style={[styles.tile, pocket === 'trading' && styles.tileTrading]}>
