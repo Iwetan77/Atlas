@@ -19,7 +19,8 @@ const SLACK = GAP / 2 + 1;
 type Props = {
   onComplete: (pin: string) => void; disabled?: boolean; resetKey?: number; label?: string;
   variant?: 'sheet' | 'screen'; header?: ReactNode; children?: ReactNode; footer?: ReactNode;
-  // `caption` is the word under its icon ("Face ID"), so it isn't a mystery symbol.
+  // `caption` is the word under its icon ("Face ID"), so it isn't a mystery symbol. Without an aside the
+  // 0 key is twice as wide.
   aside?: { icon: IconName; label: string; caption?: string; onPress: () => void };
 };
 export function PinPad(props: Props) { return <PinPadEntry key={props.resetKey ?? 0} {...props} />; }
@@ -121,8 +122,10 @@ function PinPadEntry({
       onTouchEnd={Platform.OS === 'web' ? undefined : touchEnd}
       onTouchCancel={Platform.OS === 'web' ? undefined : touchEnd}>
       {KEYS.map((key) => {
-        const size = { width: keyWidth, height: keyHeight };
-        if (key === 'blank' && !aside) return <View key={key} style={size} />;
+        // With nothing in the corner left of 0, the 0 takes that space too.
+        const wide = key === '0' && !aside;
+        const size = { width: wide ? (width ? 2 * (width - 2 * GAP) / 3 + GAP : '65%') as DimensionValue : keyWidth, height: keyHeight };
+        if (key === 'blank' && !aside) return null;
         const name = key === 'blank' ? aside!.label : key === 'delete' ? 'Delete PIN digit' : key;
         return <View key={key} style={[styles.key, size, key === 'blank' || key === 'delete' ? styles.plain : null,
             lit.has(key) && styles.pressed, disabled && styles.disabled]}
