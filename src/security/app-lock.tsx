@@ -166,8 +166,6 @@ function LockScreen({ userId, handle, requirePin, onUnlock }: { userId: string; 
           </ScrollView>
         ) : (
           <PinPad variant="screen" label="Atlas PIN" resetKey={reset} disabled={checking} onComplete={verify}
-            aside={on && bio ? { icon: bio.icon, label: `Use ${bio.label}`, caption: short(bio.label),
-              onPress: () => { if (!checking) void tryBiometrics(); } } : undefined}
             header={<>
               <Image source={require('../../assets/images/icon.png')} style={styles.logo} accessibilityLabel="Atlas" />
               <Text variant="title" style={styles.title} numberOfLines={1} adjustsFontSizeToFit>{greeting}</Text>
@@ -177,21 +175,21 @@ function LockScreen({ userId, handle, requirePin, onUnlock }: { userId: string; 
                 <Text variant="label" color="textSecondary">Not you? Sign out</Text>
               </Pressable>
             }>
-            {checking ? <ActivityIndicator color={colors.accentPink} />
-              : problem ? <Text color="danger" variant="caption" style={styles.center} accessibilityRole="alert">{problem}</Text>
-              // In a browser Face ID needs a tap to start (iOS won't open it by itself): a clear button for it.
-              : on && bio && Platform.OS === 'web' ? <PillButton label={`Unlock with ${bio.label}`} icon={bio.icon} tone="secondary" size="sm"
-                  onPress={() => { if (!checking) void tryBiometrics(); }} />
-              : null}
+            {/* One Face ID button, under the PIN boxes. It stays after a failed try, under the message,
+                and it's how the web app starts Face ID when the browser wants a tap first. */}
+            {checking ? <ActivityIndicator color={colors.accentPink} /> : (
+              <View style={styles.below}>
+                {problem ? <Text color="danger" variant="caption" style={styles.center} accessibilityRole="alert">{problem}</Text> : null}
+                {on && bio ? <PillButton label={`Unlock with ${bio.label}`} icon={bio.icon} tone="secondary" size="sm"
+                  onPress={() => { if (!checking) void tryBiometrics(); }} /> : null}
+              </View>
+            )}
           </PinPad>
         )}
       </View>
     </Modal>
   );
 }
-
-// The word under the keypad's Face ID key.
-const short = (label: string) => label === 'fingerprint' ? 'Fingerprint' : label === 'Windows Hello' ? 'Hello' : label.length <= 8 ? label : '';
 
 const styles = themedStyles(() => ({
   screen: { flex: 1, backgroundColor: colors.bgBase, paddingHorizontal: spacing.lg },
@@ -203,6 +201,7 @@ const styles = themedStyles(() => ({
   title: { textAlign: 'center', fontSize: 26, lineHeight: 32 },
   description: { textAlign: 'center', maxWidth: 310 },
   center: { textAlign: 'center', maxWidth: 320 },
+  below: { alignItems: 'center', gap: spacing.sm },
   button: { alignSelf: 'stretch' },
   link: { alignSelf: 'center', minHeight: 44, marginTop: spacing.sm, paddingHorizontal: spacing.md, justifyContent: 'center' },
 }));
