@@ -4,6 +4,7 @@ import { ActivityIndicator, Pressable, Share, View } from 'react-native';
 
 import type { Bank, Money } from '@/api/contract';
 import { bankTransferProgress, useTransactionReceipt } from '@/api/transactions';
+import { MoneyMoment } from '@/components/moments/money-moment';
 import { BankLogo } from '@/components/send/bank-picker';
 import { feeText, oneFee } from '@/components/send/send-review';
 import { Card } from '@/components/ui/card';
@@ -65,10 +66,10 @@ export function TransferDone({
         </Pressable>
       </View>
       <View style={styles.hero}>
-        <View style={[styles.check, !progress.done && styles.pendingOrb]}>
-          {progress.done ? <Icon name="checkmark" size={38} color="textOnAccent" /> : progress.failed ? <Icon name="alert-circle-outline" size={36} color="danger" /> :
+        {progress.done ? <MoneyMoment kind="paid" size={150} /> : <View style={[styles.check, styles.pendingOrb]}>
+          {progress.failed ? <Icon name="alert-circle-outline" size={36} color="danger" /> :
             <><ActivityIndicator size="large" color={colors.accentPink} style={styles.spinner} /><Icon name="paper-plane-outline" size={25} color="accentPinkTint" /></>}
-        </View>
+        </View>}
         <View accessibilityLiveRegion="polite" style={styles.statusText}>
           <Text variant="heading" style={styles.center}>{progress.title}</Text>
           <Text variant="display" style={styles.center}>{formatMoney(t.receive)}</Text>
