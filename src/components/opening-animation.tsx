@@ -64,6 +64,12 @@ const out = Easing.out(Easing.cubic);
 const inOut = Easing.inOut(Easing.cubic);
 const pop = Easing.out(Easing.back(1.8));
 
+// On the phone app every shape that changes is a view moved by a transform, drawn on the GPU; only the
+// ring drawing itself is an animated drawing. Changing drawings every frame (a screen-sized pink circle,
+// the planet and moon growing) made Android redraw them on the main thread and drop frames. The website
+// keeps the drawings, which browsers animate smoothly.
+const VIEWS = Platform.OS !== 'web';
+
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 const AnimatedRect = Animated.createAnimatedComponent(Rect);
@@ -106,18 +112,21 @@ export function OpeningAnimation({ onDone }: { onDone: () => void }) {
   useEffect(() => coverStatusBar(), []);
 
   useEffect(() => {
-    // It ends when the animation does (its clock starts with the first frame drawn, which can be
-    // a moment after this runs while the app boots underneath).
-    t.set(withTiming(TOTAL, { duration: TOTAL, easing: Easing.linear }, (finished) => {
+    // It ends when the animation does. On the phone the clock waits two frames, for the app mounting
+    // underneath to be drawn once: started together, the ring's first moments were skipped.
+    const play = () => t.set(withTiming(TOTAL, { duration: TOTAL, easing: Easing.linear }, (finished) => {
       'worklet';
       if (finished) scheduleOnRN(leave);
     }));
+    let frame = 0;
+    if (VIEWS) frame = requestAnimationFrame(() => { frame = requestAnimationFrame(play); });
+    else play();
     const longest = setTimeout(leave, LONGEST_MS);
     // Someone who asked their phone for less motion goes straight in.
     if (Platform.OS !== 'web') {
       AccessibilityInfo.isReduceMotionEnabled().then((reduced) => { if (reduced) leave(); }).catch(() => {});
     }
-    return () => { clearTimeout(longest); };
+    return () => { clearTimeout(longest); cancelAnimationFrame(frame); };
   }, [t, leave]);
 
   const ringProps = useAnimatedProps(() => ({
@@ -158,6 +167,29 @@ export function OpeningAnimation({ onDone }: { onDone: () => void }) {
       opacity: t.value >= T.floodTo ? 1 - shrink : 0,
     };
   });
+  // The same, as views: the flood a circle the size of its reach, scaled up from nothing; the panel a
+  // tile-sized square stretched to the screen, then let back to its own size and shrunk away.
+  const floodStyle = useAnimatedStyle(() => {
+    const grow = seg(t.value, T.floodFrom, T.floodTo, out);
+    return { opacity: grow > 0 && t.value < T.floodTo ? 1 : 0, transform: [{ scale: grow }] };
+  });
+  const panelStyle = useAnimatedStyle(() => {
+    const fold = seg(t.value, T.foldFrom, T.foldTo, inOut);
+    const shrink = seg(t.value, T.shrinkFrom, T.shrinkTo, Easing.in(Easing.cubic));
+    // A pixel over on each side, so the stretched square's edges never show.
+    const sx = mix(W + 2, tile, fold) / tile, sy = mix(H + 2, tile, fold) / tile;
+    return {
+      opacity: t.value >= T.floodTo ? 1 - shrink : 0,
+      borderRadius: mix(0, tile * 0.225, fold) / Math.sqrt(sx * sy),
+      transform: [{ scaleX: sx * (1 - shrink) }, { scaleY: sy * (1 - shrink) }],
+    };
+  });
+  const planetStyle = useAnimatedStyle(() => ({ transform: [{ scale: seg(t.value, T.planetFrom, T.planetTo, pop) }] }));
+  const moonStyle = useAnimatedStyle(() => ({ transform: [{ scale: seg(t.value, T.moonFrom, T.moonTo, pop) }] }));
+  const frontStyle = useAnimatedStyle(() => ({ opacity: seg(t.value, T.planetFrom, T.planetFrom + 120) }));
+  const darkGapStyle = useAnimatedStyle(() => ({ opacity: covered(t.value) ? 0 : 1 }));
+  const pinkGapStyle = useAnimatedStyle(() => ({ opacity: covered(t.value) ? 1 : 0 }));
+
   const logo = useAnimatedStyle(() => {
     const aside = seg(t.value, T.asideFrom, T.asideTo, inOut);
     const back = seg(t.value, T.backFrom, T.backTo, inOut);
@@ -181,13 +213,21 @@ export function OpeningAnimation({ onDone }: { onDone: () => void }) {
       }}>
       <StatusBar style="light" />
       <Pressable style={StyleSheet.absoluteFill} onPress={leave} accessibilityRole="button" accessibilityLabel="Skip the opening animation">
-        <Svg width={W} height={H} style={StyleSheet.absoluteFill} pointerEvents="none">
-          <AnimatedCircle cx={W / 2} cy={H / 2} fill={OPENING_PINK} animatedProps={floodProps} />
-          <AnimatedRect fill={OPENING_PINK} animatedProps={panelProps} />
-        </Svg>
+        {VIEWS ? (
+          <View style={StyleSheet.absoluteFill} pointerEvents="none">
+            <Animated.View style={[styles.pink, { left: W / 2 - reach, top: H / 2 - reach, width: 2 * reach, height: 2 * reach, borderRadius: reach }, floodStyle]} />
+            <Animated.View style={[styles.pink, { left: (W - tile) / 2, top: (H - tile) / 2, width: tile, height: tile }, panelStyle]} />
+          </View>
+        ) : (
+          <Svg width={W} height={H} style={StyleSheet.absoluteFill} pointerEvents="none">
+            <AnimatedCircle cx={W / 2} cy={H / 2} fill={OPENING_PINK} animatedProps={floodProps} />
+            <AnimatedRect fill={OPENING_PINK} animatedProps={panelProps} />
+          </Svg>
+        )}
         <View style={styles.center} pointerEvents="none">
           <Animated.View style={[{ width: logoW, height: logoH }, logo]}>
-            <Svg width={logoW} height={logoH} viewBox={`${VIEW.x} ${VIEW.y} ${VIEW.width} ${VIEW.height}`}>
+            {VIEWS ? <LogoViews width={logoW} height={logoH} ring={ringProps} planet={planetStyle} moon={moonStyle}
+              front={frontStyle} darkGap={darkGapStyle} pinkGap={pinkGapStyle} /> : <Svg width={logoW} height={logoH} viewBox={`${VIEW.x} ${VIEW.y} ${VIEW.width} ${VIEW.height}`}>
               <G transform={TILT}>
                 <AnimatedPath d={RING_PATH} fill="none" stroke="#fff" strokeWidth={RING.width} strokeLinecap="round"
                   strokeDasharray={[RING_LENGTH, RING_LENGTH]} animatedProps={ringProps} />
@@ -199,7 +239,7 @@ export function OpeningAnimation({ onDone }: { onDone: () => void }) {
                 <AnimatedPath d={FRONT_PATH} fill="none" stroke="#fff" strokeWidth={RING.width} animatedProps={frontProps} />
               </G>
               <AnimatedCircle cx={MOON.cx} cy={MOON.cy} fill="#fff" animatedProps={moonProps} />
-            </Svg>
+            </Svg>}
           </Animated.View>
         </View>
         <View style={styles.center} pointerEvents="none">
@@ -209,6 +249,42 @@ export function OpeningAnimation({ onDone }: { onDone: () => void }) {
         </View>
       </Pressable>
     </Animated.View>
+  );
+}
+
+// The logo in layers for the phone: the ring drawing behind, the planet, the ring's front with its gap,
+// the moon. Only the ring's stroke is animated inside a drawing; the rest move as views.
+type Style = ReturnType<typeof useAnimatedStyle>;
+function LogoViews({ width, height, ring, planet, moon, front, darkGap, pinkGap }: {
+  width: number; height: number; ring: ReturnType<typeof useAnimatedProps>;
+  planet: Style; moon: Style; front: Style; darkGap: Style; pinkGap: Style;
+}) {
+  const k = width / VIEW.width;
+  const disc = (cx: number, cy: number, r: number) => ({
+    left: (cx - VIEW.x - r) * k, top: (cy - VIEW.y - r) * k, width: 2 * r * k, height: 2 * r * k, borderRadius: r * k,
+  });
+  const box = `${VIEW.x} ${VIEW.y} ${VIEW.width} ${VIEW.height}`;
+  const frontPath = (stroke: string, strokeWidth: number) => (
+    <Svg width={width} height={height} viewBox={box} style={StyleSheet.absoluteFill}>
+      <G transform={TILT}><Path d={FRONT_PATH} fill="none" stroke={stroke} strokeWidth={strokeWidth} /></G>
+    </Svg>
+  );
+  return (
+    <>
+      <Svg width={width} height={height} viewBox={box} style={StyleSheet.absoluteFill}>
+        <G transform={TILT}>
+          <AnimatedPath d={RING_PATH} fill="none" stroke="#fff" strokeWidth={RING.width} strokeLinecap="round"
+            strokeDasharray={[RING_LENGTH, RING_LENGTH]} animatedProps={ring} />
+        </G>
+      </Svg>
+      <Animated.View style={[styles.white, disc(PLANET.cx, PLANET.cy, PLANET.r), planet]} />
+      <Animated.View style={[StyleSheet.absoluteFill, front]}>
+        <Animated.View style={[StyleSheet.absoluteFill, darkGap]}>{frontPath(OPENING_BACKGROUND, RING.width + 2 * RING.gap)}</Animated.View>
+        <Animated.View style={[StyleSheet.absoluteFill, pinkGap]}>{frontPath(OPENING_PINK, RING.width + 2 * RING.gap)}</Animated.View>
+        {frontPath('#fff', RING.width)}
+      </Animated.View>
+      <Animated.View style={[styles.white, disc(MOON.cx, MOON.cy, MOON_R), moon]} />
+    </>
   );
 }
 
@@ -227,6 +303,8 @@ function Letter({ letter, index, t, size }: { letter: string; index: number; t: 
 const styles = StyleSheet.create({
   overlay: { zIndex: 1000, backgroundColor: OPENING_BACKGROUND, overflow: 'hidden' },
   center: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center' },
+  pink: { position: 'absolute', backgroundColor: OPENING_PINK },
+  white: { position: 'absolute', backgroundColor: '#fff' },
   word: { flexDirection: 'row', alignItems: 'center' },
   letter: { color: '#fff', fontFamily: 'Inter_600SemiBold', letterSpacing: -0.5 },
 });
