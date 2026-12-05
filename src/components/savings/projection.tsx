@@ -1,5 +1,5 @@
 import Slider from '@react-native-community/slider';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import Svg, { ClipPath, Defs, G, Path, Rect } from 'react-native-svg';
 
@@ -27,12 +27,35 @@ const FLOOR = 146;
 const SAVED_HEIGHT = 60;
 const INTEREST_ROOM = 66;
 
-// What savings could grow to: slide from a month to five years and watch the jar fill. Rates are
-// variable, so it's an estimate.
-export function Projection({ parts, currency, stealth, example }: {
+// A number that glides to `target` (ease-out, `ms` long) instead of jumping there, starting from `from`.
+// Frame by frame in JS, so it moves the same on the website and on phones.
+function useGlide(target: number, ms: number, from = 0) {
+  const [shown, setShown] = useState(from);
+  const now = useRef(from);
+  useEffect(() => {
+    const start = now.current, began = Date.now();
+    let frame = 0;
+    const step = () => {
+      const t = Math.min(1, (Date.now() - began) / ms);
+      now.current = start + (target - start) * (1 - Math.pow(1 - t, 3));
+      setShown(now.current);
+      if (t < 1) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [target, ms]);
+  return shown;
+}
+
+// What savings could grow to: slide from a month to five years and watch the jar fill. It's your own
+// savings, plus whatever you're typing in to add; a round sample amount before there's either. Rates
+// are variable, so it's an estimate.
+export function Projection({ parts, currency, stealth, example, adding }: {
   parts: Part[]; currency: DisplayCurrency; stealth: boolean;
   // Set when there's nothing saved yet and the jar shows a sample amount.
   example?: number;
+  // What's being typed in to save now, already counted in `parts`.
+  adding?: number;
 }) {
   const [months, setMonths] = useState(12);
   const start = parts.reduce((sum, p) => sum + p.amount, 0);
@@ -40,11 +63,18 @@ export function Projection({ parts, currency, stealth, example }: {
   const most = Math.max(grown(parts, MAX_MONTHS) - start, 0.000001);
   const interest = Math.max(0, ((end - start) / most) * INTEREST_ROOM);
   const money = (amount: number) => (stealth ? hiddenMoney(currency) : formatMoney({ amount: amount.toFixed(2), currency }));
-  const rate = start > 0 ? (parts.reduce((s, p) => s + p.amount * p.apyPct, 0) / start).toFixed(2) : '0';
+  // The jar fills up from empty when it first shows, and rises or settles whenever the amount or the
+  // time changes: your money first, then the interest on top.
+  const saved = useGlide(SAVED_HEIGHT, 600);
+  const grownBy = useGlide(interest, 450);
+  const savedTop = FLOOR - saved;
+  const heading = example ? `If you saved ${money(example)} for`
+    : adding ? (start > adding ? `With ${money(adding)} more, after` : `If you save ${money(adding)}, after`)
+    : 'Your savings after';
 
   return (
     <View style={styles.card}>
-      <Text variant="label" color="textSecondary">{example ? `If you saved ${money(example)} for` : 'Your savings after'}</Text>
+      <Text variant="label" color="textSecondary">{heading}</Text>
       <Text variant="bodyStrong">{span(months)}</Text>
       <View style={styles.row}>
         <Svg width={120} height={150} viewBox="0 0 120 150" accessibilityLabel={`Grows by ${money(end - start)} in ${span(months)}`}>
@@ -52,8 +82,8 @@ export function Projection({ parts, currency, stealth, example }: {
           <Rect x={22} y={6} width={76} height={12} rx={5} fill={colors.bgSurfaceAlt} />
           <Path d={BODY} fill={colors.bgBase} stroke={colors.bgSurfaceAlt} strokeWidth={3} />
           <G clipPath="url(#jar)">
-            <Rect x={0} y={FLOOR - SAVED_HEIGHT} width={120} height={SAVED_HEIGHT} fill={colors.accentPink} opacity={0.6} />
-            <Rect x={0} y={FLOOR - SAVED_HEIGHT - interest} width={120} height={interest} fill={colors.success} />
+            <Rect x={0} y={savedTop} width={120} height={saved} fill={colors.accentPink} opacity={0.6} />
+            <Rect x={0} y={savedTop - grownBy} width={120} height={grownBy} fill={colors.success} />
           </G>
         </Svg>
         <View style={styles.numbers}>
@@ -76,7 +106,7 @@ export function Projection({ parts, currency, stealth, example }: {
         <Text variant="caption" color="textSecondary">1 month</Text>
         <Text variant="caption" color="textSecondary">5 years</Text>
       </View>
-      <Text variant="caption" color="textSecondary">At today’s {rate}% variable rate. Rates move, so this will too.</Text>
+      <Text variant="caption" color="textSecondary">Returns aren’t fixed. This updates as rates change.</Text>
     </View>
   );
 }
