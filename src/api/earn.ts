@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useState } from 'react';
 
 import { engineGet, enginePost, SAFE_TO_REPLAY } from '@/api/client';
@@ -6,17 +7,45 @@ import { errorMessage, useAtlasAuth } from '@/auth/context';
 import { useSettings } from '@/settings/context';
 
 type Token = () => Promise<string | null>;
+type Saved = { key: string; options: EarnOption[]; positions: EarnPosition[] };
+
+const STORE_KEY = 'atlas.earn.v1';
+// The last answer, for this user in this currency: Home and Earn open showing it while the
+// engine reads every venue again.
+let last: Saved | null = null;
+let restoring: Promise<void> | null = null;
+const restore = () =>
+  (restoring ??= AsyncStorage.getItem(STORE_KEY)
+    .then((raw) => {
+      if (raw && !last) last = JSON.parse(raw) as Saved;
+    })
+    .catch(() => {}));
 
 // What Atlas can earn on, and what the user already has earning.
 export function useEarn() {
-  const { authenticated, getAccessToken } = useAtlasAuth();
+  const { authenticated, userId, getAccessToken } = useAtlasAuth();
   const { displayCurrency } = useSettings();
-  const [options, setOptions] = useState<EarnOption[] | null>(null);
-  const [positions, setPositions] = useState<EarnPosition[] | null>(null);
+  const key = `${userId ?? ''}:${displayCurrency}`;
+  const saved = last?.key === key ? last : null;
+  const [options, setOptions] = useState<EarnOption[] | null>(saved?.options ?? null);
+  const [positions, setPositions] = useState<EarnPosition[] | null>(saved?.positions ?? null);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    let live = true;
+    restore().then(() => {
+      if (live && last?.key === key) {
+        setOptions((o) => o ?? last!.options);
+        setPositions((p) => p ?? last!.positions);
+      }
+    });
+    return () => {
+      live = false;
+    };
+  }, [key]);
+
   const reload = useCallback(() => {
-    if (!authenticated) return Promise.resolve();
+    if (!authenticated || !userId) return Promise.resolve();
     return getAccessToken()
       .then((token) =>
         Promise.all([
@@ -29,10 +58,12 @@ export function useEarn() {
           setOptions(o.options);
           setPositions(p.positions);
           setError(null);
+          last = { key: `${userId}:${displayCurrency}`, options: o.options, positions: p.positions };
+          AsyncStorage.setItem(STORE_KEY, JSON.stringify(last)).catch(() => {});
         },
         (e) => setError(errorMessage(e)),
       );
-  }, [authenticated, getAccessToken, displayCurrency]);
+  }, [authenticated, userId, getAccessToken, displayCurrency]);
 
   useEffect(() => {
     reload();
