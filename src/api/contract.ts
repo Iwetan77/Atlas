@@ -241,6 +241,24 @@ export type DepositState = 'waiting' | 'processing' | 'done' | 'incomplete' | 'r
 // Withdrawing to a wallet outside Atlas: cash leaves the balance as the coin picked, sent by NEAR
 // Intents to the pasted address. The entered amount is the payout; fees are added on top.
 // GET /v1/withdrawals/networks → WithdrawNetworks (enabled is false until the fee account is set);
+// ── Pay out ───────────────────────────────────────────────────────────────────────────
+// GET /v1/payouts/countries → Nigeria first ('bank': Send to bank), then countries paid in their
+// own stablecoin on Celo ('wallet'). POST /v1/payouts/quote { country, address, amount (their
+// currency), displayCurrency } → PayoutQuote; POST /v1/payouts/quotes/{quoteId}/execute → ExecutionPlan.
+export type PayoutCountry = { code: string; name: string; currency: DisplayCurrency; to: 'bank' | 'wallet'; coin: string | null };
+export type PayoutQuote = {
+  quoteId: string;
+  country: string;
+  address: string;
+  receive: Money;
+  coin: string;
+  fee: Money;
+  send: Money;
+  rate: string;
+  eta: string;
+  expiresAtUnixMs: number;
+};
+
 // POST /v1/withdrawals/quote { networkId, address, amount: Money } → WithdrawQuote;
 // POST /v1/withdrawals/quote/{quoteId}/execute → ExecutionPlan (kind 'withdraw').
 export type WithdrawNetworks = { enabled: boolean; feePercent: string; networks: DepositNetwork[] };

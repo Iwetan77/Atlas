@@ -4,10 +4,10 @@ import { colors } from '@/theme';
 // the page they were opened from, which blurs behind them, instead of replacing it. On a phone they
 // stay full screens.
 const POPUPS = new Set([
-  'send/friend', 'send/bank', 'send/link', 'send/wallet', 'deposit', 'add-bank', 'move',
+  'send/friend', 'send/bank', 'send/link', 'send/wallet', 'send/payout', 'send/abroad', 'deposit', 'add-bank', 'move',
   'transaction/[id]', 'predictions/cash', 'perps/close/[positionId]', 'payment-pin', 'handle',
 ]);
-const POPUP_PATH = /^\/(send\/(friend|bank|link|wallet)|deposit|add-bank|move|transaction\/[^/]+|predictions\/cash|perps\/close\/[^/]+|payment-pin|handle)$/;
+const POPUP_PATH = /^\/(send\/(friend|bank|link|wallet|payout|abroad)|deposit|add-bank|move|transaction\/[^/]+|predictions\/cash|perps\/close\/[^/]+|payment-pin|handle)$/;
 
 export const isPopupScreen = (name: string) => POPUPS.has(name);
 export const isPopupPath = (path: string) => POPUP_PATH.test(path);

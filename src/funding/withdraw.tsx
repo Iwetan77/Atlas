@@ -57,13 +57,13 @@ function WithdrawSheet({ visible, onClose }: { visible: boolean; onClose: () => 
   }, [visible, walletReady, getAccessToken]);
 
   const choices: Choice[] = useMemo(() => {
-    const go = (pathname: '/send/friend' | '/send/link' | '/send/bank' | '/send/wallet') => () => {
+    const go = (pathname: '/send/friend' | '/send/link' | '/send/payout' | '/send/wallet') => () => {
       onClose();
       // Back from there brings this sheet back up (see useBackToWithdraw).
       router.push({ pathname, params: { from: 'withdraw' } });
     };
     return [
-      { key: 'bank', title: 'Send to bank', subtitle: 'Naira to any Nigerian bank', icon: 'business-outline', onPress: go('/send/bank') },
+      { key: 'payout', title: 'Pay out', subtitle: 'Banks in Nigeria, local money in 15 more countries', icon: 'globe-outline', onPress: go('/send/payout') },
       { key: 'friend', title: 'Atlas Friends', subtitle: 'To any @handle, instant and free', icon: 'paper-plane-outline', onPress: go('/send/friend') },
       { key: 'link', title: 'Atlas Link', subtitle: 'Share a link anyone can claim', icon: 'link-outline', onPress: go('/send/link') },
       {
