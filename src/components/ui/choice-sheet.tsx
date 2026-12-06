@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Modal, Pressable, View } from 'react-native';
+import { Modal, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AssetAvatar } from '@/components/trade/asset-avatar';
@@ -45,46 +45,49 @@ export function ChoiceSheet({
             <Text variant="title">{title}</Text>
             {accessory}
           </View>
-          {choices.map((c) => (
-            <Pressable
-              key={c.key}
-              disabled={c.soon}
-              onPress={c.onPress}
-              accessibilityRole="button"
-              accessibilityState={{ disabled: !!c.soon }}
-              style={({ pressed }) => [styles.choice, pressed && styles.pressed]}>
-              <View style={styles.iconWrap}>
-                {c.logos ? (
-                  <View style={styles.logos}>
-                    {c.logos.map((l, i) => (
-                      <View key={l.symbol} style={[styles.logo, i > 0 && styles.logoBack]}>
-                        <AssetAvatar symbol={l.symbol} iconUrl={l.url} size={24} />
-                      </View>
-                    ))}
-                  </View>
-                ) : (
-                  <Icon name={c.icon ?? 'cash-outline'} size={22} color="accentPinkTint" />
-                )}
-              </View>
-              <View style={styles.choiceText}>
-                <Text variant="bodyStrong" color={c.soon ? 'textSecondary' : 'textPrimary'}>
-                  {c.title}
-                </Text>
-                <Text variant="caption" color="textSecondary">
-                  {c.subtitle}
-                </Text>
-              </View>
-              {c.soon ? (
-                <View style={styles.soon}>
-                  <Text variant="caption" color="accentPinkTint">
-                    Soon
+          {/* Past the sheet's height (big phone text, a short screen) the choices scroll. */}
+          <ScrollView style={styles.list} contentContainerStyle={styles.listInner} showsVerticalScrollIndicator={false} bounces={false}>
+            {choices.map((c) => (
+              <Pressable
+                key={c.key}
+                disabled={c.soon}
+                onPress={c.onPress}
+                accessibilityRole="button"
+                accessibilityState={{ disabled: !!c.soon }}
+                style={({ pressed }) => [styles.choice, pressed && styles.pressed]}>
+                <View style={styles.iconWrap}>
+                  {c.logos ? (
+                    <View style={styles.logos}>
+                      {c.logos.map((l, i) => (
+                        <View key={l.symbol} style={[styles.logo, i > 0 && styles.logoBack]}>
+                          <AssetAvatar symbol={l.symbol} iconUrl={l.url} size={24} />
+                        </View>
+                      ))}
+                    </View>
+                  ) : (
+                    <Icon name={c.icon ?? 'cash-outline'} size={20} color="accentPinkTint" />
+                  )}
+                </View>
+                <View style={styles.choiceText}>
+                  <Text variant="bodyStrong" color={c.soon ? 'textSecondary' : 'textPrimary'}>
+                    {c.title}
+                  </Text>
+                  <Text variant="caption" color="textSecondary" numberOfLines={2}>
+                    {c.subtitle}
                   </Text>
                 </View>
-              ) : (
-                <Icon name="chevron-forward" size={18} color="textSecondary" />
-              )}
-            </Pressable>
-          ))}
+                {c.soon ? (
+                  <View style={styles.soon}>
+                    <Text variant="caption" color="accentPinkTint">
+                      Soon
+                    </Text>
+                  </View>
+                ) : (
+                  <Icon name="chevron-forward" size={18} color="textSecondary" />
+                )}
+              </Pressable>
+            ))}
+          </ScrollView>
         </Pressable>
       </Pressable>
     </Modal>
@@ -99,6 +102,7 @@ const styles = themedStyles(() => ({
   },
   sheet: {
     width: '100%',
+    maxHeight: '88%',
     maxWidth: maxContentWidth,
     alignSelf: 'center',
     gap: spacing.sm,
@@ -115,6 +119,12 @@ const styles = themedStyles(() => ({
     borderRadius: radii.pill,
     backgroundColor: colors.border,
   },
+  list: {
+    flexGrow: 0,
+  },
+  listInner: {
+    gap: spacing.sm,
+  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -125,8 +135,8 @@ const styles = themedStyles(() => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm + 2,
+    paddingHorizontal: spacing.md,
     borderRadius: radii.lg,
     backgroundColor: colors.bgSurfaceAlt,
   },
@@ -134,8 +144,8 @@ const styles = themedStyles(() => ({
     opacity: 0.8,
   },
   iconWrap: {
-    width: 48,
-    height: 48,
+    width: 42,
+    height: 42,
     borderRadius: radii.pill,
     alignItems: 'center',
     justifyContent: 'center',
