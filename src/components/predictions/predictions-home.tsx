@@ -99,7 +99,7 @@ export function PredictionsHome({ inTab = false }: { inTab?: boolean }) {
 
       <View style={styles.brandRow}>
         <Image source={require('../../../assets/images/icon.png')} style={styles.brand} contentFit="cover" />
-        <Text variant="caption" color="textSecondary">Atlas Predictions · Powered by Polymarket</Text>
+        <Text variant="caption" color="textSecondary" style={styles.byline}>Atlas Predictions · Powered by Polymarket</Text>
       </View>
 
       <View style={styles.tabs}>
@@ -243,6 +243,8 @@ export function PredictionsHome({ inTab = false }: { inTab?: boolean }) {
 const styles = themedStyles(() => ({
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: -spacing.xs },
   brand: { width: 18, height: 18, borderRadius: 5 },
+  // Wraps under itself on a narrow phone instead of running off the edge.
+  byline: { flexShrink: 1 },
   tabs: { flexDirection: 'row', gap: spacing.xs, padding: spacing.xs, borderRadius: radii.pill, backgroundColor: colors.bgTabBar },
   tab: { flex: 1, alignItems: 'center', paddingVertical: spacing.sm + 2, borderRadius: radii.pill },
   tabActive: { backgroundColor: colors.bgSurface },
