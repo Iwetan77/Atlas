@@ -3,10 +3,10 @@ import { Platform, Pressable, TextInput, View } from 'react-native';
 
 import type { DisplayCurrency } from '@/api/contract';
 import { Card } from '@/components/ui/card';
-import { Text } from '@/components/ui/text';
+import { fittedType, Text } from '@/components/ui/text';
 import { currencyInfo } from '@/format/currencies';
 import { currencySymbol, formatMoney, groupDigits } from '@/format/money';
-import { colors, maxFontScale, radii, spacing, type as typeScale, themedStyles } from '@/theme';
+import { colors, maxFontScale, radii, spacing, themedStyles } from '@/theme';
 
 
 // Raw decimal string in and out ("10000.5"); shown grouped ("10,000.5") with the currency symbol.
@@ -117,7 +117,7 @@ const styles = themedStyles(() => ({
   input: {
     flex: 1,
     minWidth: 0,
-    ...typeScale.display,
+    ...fittedType.display,
     color: colors.textPrimary,
     padding: 0,
     ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null),
