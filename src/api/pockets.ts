@@ -14,7 +14,7 @@ export function spendableAmount(balance: BalanceResponse): number {
   return balance.spendable ? Number(balance.spendable.amount) : walletCash(balance, 'base');
 }
 
-// Cash on Arc: part of the balance, moved into Spendable before it's sent.
+// Cash on Arc: part of Spendable. It pays friends and links directly; a bank payout moves it first.
 export function arcAmount(balance: BalanceResponse): number {
   return walletCash(balance, 'arc');
 }
