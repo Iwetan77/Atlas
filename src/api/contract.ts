@@ -551,6 +551,19 @@ export type BankTransfer = {
 // to a server, so it can't leak into logs.
 // GET  /v1/cashlinks/{linkId}            (no auth: the web claim page shows it before sign-in) → CashLink
 // POST /v1/cashlinks/{linkId}/claim { secret }  (claimant's Privy token) → IntentStatus
+// Claiming a link without signing in: to a Nigerian bank account or an Atlas @handle.
+// POST /v1/cashlinks/{id}/quote and /claim-to { secret, to }.
+export type CashLinkTarget =
+  | { type: 'bank'; bankCode: string; accountNumber: string }
+  | { type: 'atlas'; handle: string };
+export type CashLinkQuote = {
+  to:
+    | { type: 'bank'; name: string; bank: string; label: string }
+    | { type: 'atlas'; name: string | null; handle: string; label: string };
+  get: Money;
+  fee: Money | null;
+};
+
 export type CashLink = {
   linkId: string;
   amount: Money;
