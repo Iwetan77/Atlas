@@ -47,7 +47,7 @@ export function PillButton({ label, tone = 'primary', size = 'md', icon, disable
       ) : (
         <>
           {icon ? <Icon name={icon} size={size === 'sm' ? 16 : 18} color={t.fg} /> : null}
-          <Text variant={size === 'sm' ? 'label' : 'bodyStrong'} color={t.fg}>
+          <Text variant={size === 'sm' ? 'label' : 'bodyStrong'} color={t.fg} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
             {label}
           </Text>
         </>
