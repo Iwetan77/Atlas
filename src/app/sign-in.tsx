@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { Platform, View } from 'react-native';
+import { View } from 'react-native';
 
 import { useAtlasAuth } from '@/auth/context';
 import { Icon, type IconName } from '@/components/ui/icon';
@@ -28,7 +28,7 @@ export default function SignInScreen() {
   if (desktop) return <DesktopWelcome />;
 
   return (
-    <Screen scroll={Platform.OS === 'web'} style={styles.screen}>
+    <Screen style={styles.screen}>
       <Text variant="title" color="accentPink">
         atlas
       </Text>
