@@ -252,8 +252,7 @@ export type DepositState = 'waiting' | 'processing' | 'done' | 'incomplete' | 'r
 // GET /v1/payouts/countries → Nigeria first ('bank': Send to bank), then countries paid in their
 // own stablecoin on Celo ('wallet'). POST /v1/payouts/quote { country, address, amount (their
 // currency), displayCurrency } → PayoutQuote; POST /v1/payouts/quotes/{quoteId}/execute → ExecutionPlan.
-// `coins`: what a wallet there can be paid in, its own coin first ("KESm", "USDT").
-export type PayoutCountry = { code: string; name: string; currency: DisplayCurrency; to: 'bank' | 'wallet'; coin: string | null; coins?: string[] };
+export type PayoutCountry = { code: string; name: string; currency: DisplayCurrency; to: 'bank' | 'wallet'; coin: string | null };
 export type PayoutQuote = {
   quoteId: string;
   country: string;

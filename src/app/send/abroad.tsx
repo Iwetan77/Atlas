@@ -38,9 +38,8 @@ const WALLET = /^0x[0-9a-fA-F]{40}$/;
 const OTHER_CHAIN = /^(0x[0-9a-fA-F]{64}|[1-9A-HJ-NP-Za-km-z]{32,44}|G[A-Z2-7]{55}|[a-z0-9_-]+\.near)$/;
 const HANDLE = /^@[A-Za-z0-9_]{3,20}$/;
 
-// Pay out abroad: their Celo wallet or @handle, their own coin (KESm, GHSm, …) or USDT, the amount,
-// one confirm. Both are paid on Celo, so only a Celo address can receive them. USDT is counted in
-// dollars.
+// Pay out abroad: their Celo wallet or @handle, the amount in their own money, one confirm. The
+// country's coins (KESm, GHSm, …) exist only on Celo, so only a Celo address can receive them.
 export default function PayoutAbroadScreen() {
   const { country: code } = useLocalSearchParams<{ country?: string }>();
   const { getAccessToken } = useAtlasAuth();
@@ -51,7 +50,6 @@ export default function PayoutAbroadScreen() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [address, setAddress] = useState('');
   const [amount, setAmount] = useState('');
-  const [picked, setPicked] = useState<string | null>(null);
   const [phase, setPhase] = useState<Phase>({ kind: 'edit' });
   useBackToWithdraw(phase.kind === 'done');
 
@@ -69,16 +67,6 @@ export default function PayoutAbroadScreen() {
     return () => { live = false; };
   }, [code]);
 
-  const coins = country?.coins?.length ? country.coins : country?.coin ? [country.coin] : [];
-  const coin = picked && coins.includes(picked) ? picked : coins[0];
-  const dollars = coin === 'USDT';
-  const unit = dollars ? 'USD' : (country?.currency ?? displayCurrency);
-  const pick = (next: string) => {
-    if (next === coin) return;
-    // An amount in shillings isn't one in dollars: start it again.
-    setPicked(next);
-    setAmount('');
-  };
   const to = address.trim();
   const isHandle = HANDLE.test(to);
   const valid = isHandle || WALLET.test(to);
@@ -88,11 +76,10 @@ export default function PayoutAbroadScreen() {
       requestPayoutQuote(getAccessToken, {
         country: country?.code ?? '',
         ...(isHandle ? { handle: to } : { address: to }),
-        ...(coin ? { coin } : {}),
-        amount: { amount: value.toFixed(2), currency: unit },
+        amount: { amount: value.toFixed(2), currency: country?.currency ?? displayCurrency },
         displayCurrency,
       }),
-    [getAccessToken, country, to, isHandle, coin, unit, value, displayCurrency],
+    [getAccessToken, country, to, isHandle, value, displayCurrency],
   );
   const { quote, quoting, error, secondsLeft, reload } = useLiveQuote(
     country && value > 0 && valid ? request : null,
@@ -161,25 +148,11 @@ export default function PayoutAbroadScreen() {
           {to.length > 0 && !valid && !to.startsWith('@') ? (
             <Text color="danger">
               {OTHER_CHAIN.test(to)
-                ? `${coin ?? country.currency} only arrives on Celo. Use a Celo address or an @handle.`
+                ? `${country.coin ?? country.currency} only arrives on Celo. Use a Celo address or an @handle.`
                 : 'That isn’t a Celo address.'}
             </Text>
           ) : null}
-          {coins.length > 1 ? (
-            <View style={styles.coins} accessibilityRole="radiogroup" accessibilityLabel="They get it as">
-              {coins.map((c) => (
-                <Pressable
-                  key={c}
-                  onPress={() => pick(c)}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: c === coin }}
-                  style={({ pressed }) => [styles.chip, c === coin && styles.chipOn, pressed && styles.pressed]}>
-                  <Text variant="label" color={c === coin ? 'textOnAccent' : 'textPrimary'}>{c}</Text>
-                </Pressable>
-              ))}
-            </View>
-          ) : null}
-          <AmountInput label="They get" value={amount} onChange={setAmount} currency={unit} />
+          <AmountInput label="They get" value={amount} onChange={setAmount} currency={country.currency} />
 
           {quote ? (
             <Card variant="outlined" style={styles.review}>
@@ -250,19 +223,6 @@ const styles = themedStyles(() => ({
   },
   pressed: {
     opacity: 0.8,
-  },
-  coins: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-  },
-  chip: {
-    paddingVertical: spacing.xs + 2,
-    paddingHorizontal: spacing.lg,
-    borderRadius: radii.pill,
-    backgroundColor: colors.bgSurfaceAlt,
-  },
-  chipOn: {
-    backgroundColor: colors.accentPink,
   },
   review: {
     gap: spacing.md,

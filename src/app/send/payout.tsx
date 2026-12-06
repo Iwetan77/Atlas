@@ -16,7 +16,7 @@ import { currencyInfo } from '@/format/currencies';
 import { colors, spacing, themedStyles } from '@/theme';
 
 // Pay out: pick the country. Nigeria goes to a bank; every other country gets its own stablecoin
-// (KESm, GHSm, …) or USDT in a Celo wallet.
+// (KESm, GHSm, …) in a Celo wallet.
 export default function PayoutCountriesScreen() {
   const [countries, setCountries] = useState<PayoutCountry[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -66,12 +66,9 @@ export default function PayoutCountriesScreen() {
   );
 }
 
-// Where it lands: a bank, or the coins a Celo wallet there can get ("KESm or USDT on Celo").
-const where = (c: PayoutCountry) => {
-  if (c.to === 'bank') return 'Bank';
-  const coins = c.coins?.length ? c.coins : c.coin ? [c.coin] : [];
-  return coins.length ? `${coins.join(' or ')} on Celo` : currencyInfo(c.currency).label;
-};
+// Where it lands: a bank, or the country's stablecoin on Celo ("KESm on Celo").
+const where = (c: PayoutCountry) =>
+  c.to === 'bank' ? 'Bank' : c.coin ? `${c.coin} on Celo` : currencyInfo(c.currency).label;
 
 const styles = themedStyles(() => ({
   list: {
