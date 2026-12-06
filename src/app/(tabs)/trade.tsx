@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 
 import type { AssetCategory, MarketAsset } from '@/api/contract';
 import { useAssets } from '@/api/markets';
@@ -46,7 +46,8 @@ export default function TradeScreen() {
           returnKeyType="search"
           onSubmitEditing={reload}
         />
-        <View style={styles.chips}>
+        {/* One line, however narrow the phone: past the edge it scrolls sideways. */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
           {CATEGORIES.map((c) => {
             const active = c.key === category;
             return (
@@ -62,7 +63,7 @@ export default function TradeScreen() {
               </Pressable>
             );
           })}
-        </View>
+        </ScrollView>
       </Pinned>
 
       {/* While a search or a chip change is loading, show that it's loading, not the old list. */}
@@ -202,13 +203,11 @@ const styles = themedStyles(() => ({
     backgroundColor: colors.dangerDim,
   },
   chips: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
     gap: spacing.sm,
   },
   chip: {
     paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: spacing.md + 2,
     borderRadius: radii.pill,
   },
   list: {

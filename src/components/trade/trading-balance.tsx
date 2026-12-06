@@ -51,7 +51,7 @@ export function TradingBalanceCard() {
             <Icon name="chevron-forward" size={12} color="textOnAccent" />
           </Pressable>
         ) : (
-          <Text variant="caption" color="textOnAccent" style={styles.soft}>
+          <Text variant="caption" color="textOnAccent" numberOfLines={2} adjustsFontSizeToFit style={styles.soft}>
             Add money from Spendable to start trading
           </Text>
         )}
