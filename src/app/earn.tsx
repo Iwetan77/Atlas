@@ -32,7 +32,7 @@ type Phase =
   | { kind: 'done'; quote: EarnQuote }
   | { kind: 'failed'; message: string };
 
-const CHAIN_NAMES: Record<string, string> = { base: 'Base', solana: 'Solana' };
+const CHAIN_NAMES: Record<string, string> = { base: 'Base', solana: 'Solana', stellar: 'Stellar' };
 const ASSET_NAMES: Record<string, string> = {
   USDC: 'US dollar coin',
   USDT: 'Tether dollar',
