@@ -1,7 +1,7 @@
 import { Pressable, View } from 'react-native';
 
 import { useBalance } from '@/api/balance';
-import { arcAmount, pocketsLive, spendableAmount, tradingAmount } from '@/api/pockets';
+import { arcAmount, celoAmount, pocketsLive, spendableAmount, tradingAmount } from '@/api/pockets';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { formatMoney, hiddenMoney } from '@/format/money';
@@ -19,9 +19,10 @@ export function SpendableCard() {
   const spendable = spendableAmount(data);
   const trading = tradingAmount(data);
   const onArc = arcAmount(data);
+  const onCelo = celoAmount(data);
   const total = Number(data.total.amount);
   const show = (amount: number) => (stealthMode ? hiddenMoney(currency) : formatMoney({ amount: amount.toFixed(2), currency }));
-  const locked = total - spendable - trading - onArc > 0.01;
+  const locked = total - spendable - trading - onArc - onCelo > 0.01;
   return (
     <View style={styles.card} accessibilityLabel={'Spendable now ' + show(spendable)}>
       <View style={styles.wash} />
@@ -62,6 +63,20 @@ export function SpendableCard() {
             <Icon name="swap-horizontal" size={16} color="textOnAccent" />
             <Text variant="label" color="textOnAccent" style={styles.moveText}>
               {show(onArc)} on Arc
+            </Text>
+            <Text variant="label" color="textOnAccent">Move here</Text>
+            <Icon name="chevron-forward" size={14} color="textOnAccent" />
+          </Pressable>
+        ) : null}
+        {onCelo >= 0.01 && pocketsLive(data) ? (
+          <Pressable
+            onPress={() => openMove('from_celo')}
+            accessibilityRole="button"
+            accessibilityLabel={'Move from Celo, ' + show(onCelo) + ' there'}
+            style={({ pressed }) => [styles.move, pressed && styles.pressed]}>
+            <Icon name="swap-horizontal" size={16} color="textOnAccent" />
+            <Text variant="label" color="textOnAccent" style={styles.moveText}>
+              {show(onCelo)} on Celo
             </Text>
             <Text variant="label" color="textOnAccent">Move here</Text>
             <Icon name="chevron-forward" size={14} color="textOnAccent" />

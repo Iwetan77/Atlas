@@ -1,7 +1,7 @@
 // Web signer: Privy React SDK with wallet UIs forced off, so the confirm sheet stays the only prompt.
 // The user's own wallet session sends every transaction and pays its own gas: Privy sponsorship is
 // never requested.
-import { useAuthorizationSignature, useSendTransaction, useSignTypedData } from '@privy-io/react-auth';
+import { useAuthorizationSignature, useSendTransaction, useSignTypedData, useWallets as useEvmWallets } from '@privy-io/react-auth';
 import { useSignAndSendTransaction, useSignTransaction, useWallets } from '@privy-io/react-auth/solana';
 import { getBase58Decoder } from '@solana/kit';
 import { Buffer } from 'buffer';
@@ -11,6 +11,7 @@ import { predictionGeo } from '@/api/predictions';
 import type { PrivyApprovalRequest, SentTx, UnsignedTx } from '@/api/contract';
 import { useAtlasAuth } from '@/auth/context';
 import { solana } from '@/config';
+import { isFeeCurrencyTx, sendFeeCurrencyTx } from '@/signing/celo';
 import { evmChainFor } from '@/signing/chains';
 import { withDomainType } from '@/signing/typed-data';
 import type { Signer } from '@/signing/types';
@@ -24,6 +25,8 @@ export function useSigner(): Signer {
   const { signAndSendTransaction } = useSignAndSendTransaction();
   const { signTransaction } = useSignTransaction();
   const { wallets: solanaWallets } = useWallets();
+  const { wallets: evmWallets } = useEvmWallets();
+  const evmWallet = evmWallets.find((w) => w.address.toLowerCase() === addresses.base?.toLowerCase());
   const { generateAuthorizationSignature } = useAuthorizationSignature();
 
   const solWallet = solanaWallets.find((w) => w.address === addresses.solana);
@@ -36,6 +39,14 @@ export function useSigner(): Signer {
         // One EVM address serves every EVM chain; it's labelled "base" because Base is the default.
         if (!addresses.base) throw new Error('EVM wallet is not ready');
         const chainId = evmChainFor(tx).id;
+        // Celo, gas paid in the coin moved: the wallet signs the transaction's hash.
+        if (isFeeCurrencyTx(tx)) {
+          if (!evmWallet) throw new Error('EVM wallet is not ready');
+          const provider = await evmWallet.getEthereumProvider();
+          const id = await sendFeeCurrencyTx(tx, addresses.base as `0x${string}`, async (hash) =>
+            String(await provider.request({ method: 'secp256k1_sign', params: [hash] })) as `0x${string}`);
+          return { chain: tx.chain, id };
+        }
         const { hash } = await sendTransaction(
           {
             to: tx.to,
@@ -57,7 +68,7 @@ export function useSigner(): Signer {
       });
       return { chain: 'solana', id: getBase58Decoder().decode(signature) };
     },
-    [addresses.base, solWallet, sendTransaction, signAndSendTransaction],
+    [addresses.base, evmWallet, solWallet, sendTransaction, signAndSendTransaction],
   );
 
   const sign = useCallback(

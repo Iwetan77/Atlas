@@ -6,7 +6,7 @@ import { useBalance } from '@/api/balance';
 import type { Money, MoveDirection, MoveQuote } from '@/api/contract';
 import { StillSettling, useRunIntent } from '@/api/intents';
 import { executeMove, requestMoveQuote } from '@/api/moves';
-import { arcAmount, spendableAmount, tradingAmount } from '@/api/pockets';
+import { arcAmount, celoAmount, spendableAmount, tradingAmount } from '@/api/pockets';
 import { useLiveQuote } from '@/api/use-live-quote';
 import { useAtlasAuth } from '@/auth/context';
 import { AmountInput } from '@/components/amount-input';
@@ -33,13 +33,14 @@ type Phase =
   | { kind: 'done'; quote: MoveQuote }
   | { kind: 'failed'; message: string };
 
-type Pocket = 'spendable' | 'trading' | 'arc';
+type Pocket = 'spendable' | 'trading' | 'arc' | 'celo';
 const POCKETS: Record<Pocket, { name: string; icon: IconName; uses: string }> = {
   spendable: { name: 'Spendable', icon: 'wallet-outline', uses: 'Send, cash out, save' },
   trading: { name: 'Trading', icon: 'trending-up', uses: 'Trade, perps, predictions' },
   arc: { name: 'Arc', icon: 'wallet-outline', uses: '' },
+  celo: { name: 'Celo', icon: 'wallet-outline', uses: '' },
 };
-const DIRECTIONS: MoveDirection[] = ['to_trading', 'to_spendable', 'from_arc'];
+const DIRECTIONS: MoveDirection[] = ['to_trading', 'to_spendable', 'from_arc', 'from_celo'];
 
 // Moving cash between the user's own two balances: Spendable (sends, cash-outs, savings) and Trading
 // (trades, perps, predictions). One amount, the fee on top, one confirm, a few seconds.
@@ -60,13 +61,20 @@ export default function MoveScreen() {
   const data = balance.data;
   const spendable = data ? spendableAmount(data) : null;
   const trading = data ? tradingAmount(data) : null;
-  const amounts: Record<Pocket, number | null> = { spendable, trading, arc: data ? arcAmount(data) : null };
-  const from: Pocket = direction === 'to_trading' ? 'spendable' : direction === 'from_arc' ? 'arc' : 'trading';
+  const amounts: Record<Pocket, number | null> = {
+    spendable,
+    trading,
+    arc: data ? arcAmount(data) : null,
+    celo: data ? celoAmount(data) : null,
+  };
+  const from: Pocket =
+    direction === 'to_trading' ? 'spendable' : direction === 'from_arc' ? 'arc' : direction === 'from_celo' ? 'celo' : 'trading';
   const to: Pocket = direction === 'to_trading' ? 'trading' : 'spendable';
   const available = amounts[from];
-  // Arc cash only moves one way: into Spendable.
-  const fromArc = direction === 'from_arc';
-  const value = Number(amount) || 0;
+  // Arc and Celo only move one way: into Spendable. Celo always moves everything held there.
+  const fromArc = direction === 'from_arc' || direction === 'from_celo';
+  const fromCelo = direction === 'from_celo';
+  const value = fromCelo ? available ?? 0 : Number(amount) || 0;
   const show = (n: number | null) =>
     n === null ? '…' : stealthMode ? hiddenMoney(displayCurrency) : formatMoney({ amount: n.toFixed(2), currency: displayCurrency });
 
@@ -77,9 +85,9 @@ export default function MoveScreen() {
       requestMoveQuote(getAccessToken, {
         direction,
         amount: { amount: value.toFixed(2), currency: displayCurrency },
-        ...(all ? { all: true } : {}),
+        ...(all || fromCelo ? { all: true } : {}),
       }),
-    [getAccessToken, direction, value, displayCurrency, all],
+    [getAccessToken, direction, value, displayCurrency, all, fromCelo],
   );
   const { quote, error, quoting, secondsLeft, reload, clear } = useLiveQuote(value > 0 ? request : null, phase.kind === 'edit');
 
@@ -153,7 +161,11 @@ export default function MoveScreen() {
       {empty ? (
         <Card style={styles.empty}>
           <Text variant="bodyStrong">
-            {from === 'spendable' ? 'Your spendable balance is empty' : from === 'arc' ? 'Nothing on Arc' : 'Nothing in your trading balance yet'}
+            {from === 'spendable'
+              ? 'Your spendable balance is empty'
+              : from === 'arc' || from === 'celo'
+                ? `Nothing on ${POCKETS[from].name}`
+                : 'Nothing in your trading balance yet'}
           </Text>
           {fromArc ? null : <Text color="textSecondary">
             {from === 'spendable'
@@ -168,7 +180,7 @@ export default function MoveScreen() {
         </Card>
       ) : (
         <>
-          <AmountInput
+          {fromCelo ? null : <AmountInput
             label={`Move to ${POCKETS[to].name}`}
             value={amount}
             onChange={edit}
@@ -182,7 +194,7 @@ export default function MoveScreen() {
                 : undefined
             }
             maxActive={all}
-          />
+          />}
 
           {quote ? (
             <Card variant="outlined" style={styles.quote}>
