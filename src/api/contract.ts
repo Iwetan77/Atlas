@@ -7,6 +7,7 @@ export type Chain =
   | 'base'
   | 'arc'
   | 'celo'
+  | 'stellar'
   | 'ethereum'
   | 'arbitrum'
   | 'optimism'
