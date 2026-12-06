@@ -65,13 +65,6 @@ function AddMoneySheet({ visible, onClose }: { visible: boolean; onClose: () => 
           router.push({ pathname: '/deposit', params: { from: 'add-money' } });
         },
       },
-      {
-        key: 'virtual',
-        title: 'Virtual bank account',
-        subtitle: 'US or EU account details in your name',
-        icon: 'globe-outline',
-        soon: true,
-      },
     ],
     [onClose],
   );
