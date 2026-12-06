@@ -34,6 +34,7 @@ type Phase =
 
 const short = (address: string) => (address.length > 14 ? `${address.slice(0, 6)}…${address.slice(-4)}` : address);
 const WALLET = /^0x[0-9a-fA-F]{40}$/;
+const HANDLE = /^@[A-Za-z0-9_]{3,20}$/;
 
 // Pay out abroad: their wallet, the amount in their own money, one confirm.
 export default function PayoutAbroadScreen() {
@@ -64,19 +65,21 @@ export default function PayoutAbroadScreen() {
   }, [code]);
 
   const to = address.trim();
+  const isHandle = HANDLE.test(to);
+  const valid = isHandle || WALLET.test(to);
   const value = Number(amount) || 0;
   const request = useCallback(
     () =>
       requestPayoutQuote(getAccessToken, {
         country: country?.code ?? '',
-        address: to,
+        ...(isHandle ? { handle: to } : { address: to }),
         amount: { amount: value.toFixed(2), currency: country?.currency ?? displayCurrency },
         displayCurrency,
       }),
-    [getAccessToken, country, to, value, displayCurrency],
+    [getAccessToken, country, to, isHandle, value, displayCurrency],
   );
   const { quote, quoting, error, secondsLeft, reload } = useLiveQuote(
-    country && value > 0 && WALLET.test(to) ? request : null,
+    country && value > 0 && valid ? request : null,
     phase.kind === 'edit',
   );
 
@@ -100,6 +103,7 @@ export default function PayoutAbroadScreen() {
   };
 
   const show = (m: PayoutQuote['receive']) => (stealthMode ? hiddenMoney(m.currency) : formatMoney(m));
+  const who = (q: PayoutQuote) => q.handle ?? short(q.address);
 
   if (phase.kind === 'done' && country) {
     const q = phase.quote;
@@ -107,7 +111,7 @@ export default function PayoutAbroadScreen() {
       <ResultView
         moment="send"
         title={phase.arrived ? 'Paid out' : 'On its way'}
-        subtitle={`${show(q.receive)} to ${short(q.address)} in ${country.name}.`}>
+        subtitle={`${show(q.receive)} to ${who(q)}.`}>
         <PillButton label="Done" onPress={() => router.navigate('/')} />
       </ResultView>
     );
@@ -124,28 +128,28 @@ export default function PayoutAbroadScreen() {
           <View style={styles.addressRow}>
             <View style={styles.addressField}>
               <Field
-                placeholder="Their wallet address (0x…)"
+                placeholder="@handle or wallet address (0x…)"
                 value={address}
                 onChangeText={setAddress}
                 autoCapitalize="none"
                 autoCorrect={false}
                 clearable
                 clearLabel="Clear address"
-                accessibilityLabel="Wallet address"
+                accessibilityLabel="Handle or wallet address"
               />
             </View>
             <Pressable onPress={paste} accessibilityRole="button" style={({ pressed }) => [styles.paste, pressed && styles.pressed]}>
               <Text variant="label" color="accentPinkTint">Paste</Text>
             </Pressable>
           </View>
-          {to.length > 0 && !WALLET.test(to) ? <Text color="danger">That isn&apos;t a wallet address.</Text> : null}
+          {to.length > 0 && !valid && !to.startsWith('@') ? <Text color="danger">That isn&apos;t a wallet address.</Text> : null}
           <AmountInput label="They get" value={amount} onChange={setAmount} currency={country.currency} />
 
           {quote ? (
             <Card variant="outlined" style={styles.review}>
               <View style={styles.head}>
                 <Flag code={country.code} size={20} />
-                <Text variant="bodyStrong">{short(quote.address)}</Text>
+                <Text variant="bodyStrong">{who(quote)}</Text>
               </View>
               <Row label="They get" value={show(quote.receive)} strong />
               <Row label="Fee" value={show(quote.fee)} />
