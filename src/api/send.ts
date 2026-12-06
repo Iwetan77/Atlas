@@ -7,6 +7,8 @@ import type {
   BankGuess,
   BankRecipient,
   CashLink,
+  CashLinkQuote,
+  CashLinkTarget,
   ExecutionPlan,
   IntentStatus,
   Me,
@@ -166,6 +168,23 @@ export async function setAvatar(token: Token, image: string | null): Promise<str
 
 export async function claimCashLink(token: Token, linkId: string, secret: string, pinAuthorization: string): Promise<IntentStatus> {
   return enginePost<IntentStatus>(`/v1/cashlinks/${encodeURIComponent(linkId)}/claim`, await token(), { secret }, { pinAuthorization });
+}
+
+// Claiming from the link's page with no sign-in: the link's secret is the permission.
+const linkPath = (linkId: string, what: string) => `/v1/cashlinks/${encodeURIComponent(linkId)}/${what}`;
+const PUBLIC = { auth: false, retries: 2 } as const;
+export async function linkBanks(linkId: string, secret: string): Promise<Bank[]> {
+  return (await enginePost<{ banks: Bank[] }>(linkPath(linkId, 'banks'), null, { secret }, PUBLIC)).banks;
+}
+export async function linkGuessBanks(linkId: string, secret: string, accountNumber: string): Promise<BankGuess[]> {
+  return (await enginePost<{ banks: BankGuess[] }>(linkPath(linkId, 'guess'), null, { secret, accountNumber }, PUBLIC)).banks;
+}
+export async function quoteLinkClaim(linkId: string, secret: string, to: CashLinkTarget): Promise<CashLinkQuote> {
+  return enginePost<CashLinkQuote>(linkPath(linkId, 'quote'), null, { secret, to }, PUBLIC);
+}
+// Not replayed on a lost connection: the page reads the link to see whether it went.
+export async function claimLinkTo(linkId: string, secret: string, to: CashLinkTarget): Promise<{ state: 'processing'; label: string }> {
+  return enginePost(linkPath(linkId, 'claim-to'), null, { secret, to }, { auth: false });
 }
 
 // Read-only recovery: only the sender/actual claimant can see this claim's intent.
