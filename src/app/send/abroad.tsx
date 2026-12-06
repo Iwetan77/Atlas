@@ -34,9 +34,12 @@ type Phase =
 
 const short = (address: string) => (address.length > 14 ? `${address.slice(0, 6)}…${address.slice(-4)}` : address);
 const WALLET = /^0x[0-9a-fA-F]{40}$/;
+// Addresses of chains a country's coin can't reach: Sui and Aptos (0x + 64), Solana, Stellar, NEAR.
+const OTHER_CHAIN = /^(0x[0-9a-fA-F]{64}|[1-9A-HJ-NP-Za-km-z]{32,44}|G[A-Z2-7]{55}|[a-z0-9_-]+\.near)$/;
 const HANDLE = /^@[A-Za-z0-9_]{3,20}$/;
 
-// Pay out abroad: their wallet, the amount in their own money, one confirm.
+// Pay out abroad: their Celo wallet or @handle, the amount in their own money, one confirm. The
+// country's coins (KESm, GHSm, …) exist only on Celo, so only a Celo address can receive them.
 export default function PayoutAbroadScreen() {
   const { country: code } = useLocalSearchParams<{ country?: string }>();
   const { getAccessToken } = useAtlasAuth();
@@ -128,21 +131,27 @@ export default function PayoutAbroadScreen() {
           <View style={styles.addressRow}>
             <View style={styles.addressField}>
               <Field
-                placeholder="@handle or wallet address (0x…)"
+                placeholder="@handle or Celo address (0x…)"
                 value={address}
                 onChangeText={setAddress}
                 autoCapitalize="none"
                 autoCorrect={false}
                 clearable
                 clearLabel="Clear address"
-                accessibilityLabel="Handle or wallet address"
+                accessibilityLabel="Handle or Celo address"
               />
             </View>
             <Pressable onPress={paste} accessibilityRole="button" style={({ pressed }) => [styles.paste, pressed && styles.pressed]}>
               <Text variant="label" color="accentPinkTint">Paste</Text>
             </Pressable>
           </View>
-          {to.length > 0 && !valid && !to.startsWith('@') ? <Text color="danger">That isn&apos;t a wallet address.</Text> : null}
+          {to.length > 0 && !valid && !to.startsWith('@') ? (
+            <Text color="danger">
+              {OTHER_CHAIN.test(to)
+                ? `${country.coin ?? country.currency} only arrives on Celo. Use a Celo address or an @handle.`
+                : 'That isn’t a Celo address.'}
+            </Text>
+          ) : null}
           <AmountInput label="They get" value={amount} onChange={setAmount} currency={country.currency} />
 
           {quote ? (
@@ -152,6 +161,7 @@ export default function PayoutAbroadScreen() {
                 <Text variant="bodyStrong">{who(quote)}</Text>
               </View>
               <Row label="They get" value={show(quote.receive)} strong />
+              <Row label="Arrives as" value={`${quote.coin} on Celo`} />
               <Row label="Fee" value={show(quote.fee)} />
               <Row label="You pay" value={show(quote.send)} strong />
               <Row label="Rate" value={quote.rate} />

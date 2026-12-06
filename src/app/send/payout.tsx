@@ -15,7 +15,8 @@ import { Text } from '@/components/ui/text';
 import { currencyInfo } from '@/format/currencies';
 import { colors, spacing, themedStyles } from '@/theme';
 
-// Pay out: pick the country. Nigeria goes to a bank; every other country gets its own money in a wallet.
+// Pay out: pick the country. Nigeria goes to a bank; every other country gets its own stablecoin
+// (KESm, GHSm, …) in a Celo wallet.
 export default function PayoutCountriesScreen() {
   const [countries, setCountries] = useState<PayoutCountry[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -47,13 +48,13 @@ export default function PayoutCountriesScreen() {
               key={c.code}
               onPress={() => pick(c)}
               accessibilityRole="button"
-              accessibilityLabel={`${c.name}, ${c.to === 'bank' ? 'bank' : currencyInfo(c.currency).label}`}
+              accessibilityLabel={`${c.name}, ${where(c)}`}
               style={({ pressed }) => [styles.row, i > 0 && styles.divider, pressed && styles.pressed]}>
               <Flag code={c.code} size={24} />
               <View style={styles.text}>
                 <Text variant="bodyStrong">{c.name}</Text>
                 <Text variant="caption" color="textSecondary">
-                  {c.to === 'bank' ? 'Bank' : currencyInfo(c.currency).label}
+                  {where(c)}
                 </Text>
               </View>
               <Icon name="chevron-forward" size={18} color="textSecondary" />
@@ -64,6 +65,10 @@ export default function PayoutCountriesScreen() {
     </Screen>
   );
 }
+
+// Where it lands: a bank, or the country's stablecoin on Celo ("KESm on Celo").
+const where = (c: PayoutCountry) =>
+  c.to === 'bank' ? 'Bank' : c.coin ? `${c.coin} on Celo` : currencyInfo(c.currency).label;
 
 const styles = themedStyles(() => ({
   list: {
