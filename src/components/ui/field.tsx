@@ -3,7 +3,7 @@ import { Platform, Pressable, TextInput, View, type TextInputProps } from 'react
 
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
-import { colors, radii, spacing, type as typeScale, themedStyles } from '@/theme';
+import { colors, maxFontScale, radii, spacing, type as typeScale, themedStyles } from '@/theme';
 
 type Props = TextInputProps & {
   prefix?: React.ReactNode;
@@ -36,6 +36,7 @@ export function Field({ prefix, clearable, clearLabel = 'Clear search', style, o
       ) : null}
       <TextInput
         ref={input}
+        maxFontSizeMultiplier={maxFontScale}
         placeholderTextColor={colors.textDisabled}
         selectionColor={colors.accentPink}
         cursorColor={colors.accentPink}
