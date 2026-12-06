@@ -250,6 +250,8 @@ export type PayoutQuote = {
   quoteId: string;
   country: string;
   address: string;
+  // Set when paid to someone on Atlas: "@ada".
+  handle?: string | null;
   receive: Money;
   coin: string;
   fee: Money;

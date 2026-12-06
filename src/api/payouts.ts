@@ -12,7 +12,7 @@ export function listPayoutCountries(): Promise<{ countries: PayoutCountry[] }> {
 
 export async function requestPayoutQuote(
   token: Token,
-  req: { country: string; address: string; amount: Money; displayCurrency: DisplayCurrency },
+  req: { country: string; address?: string; handle?: string; amount: Money; displayCurrency: DisplayCurrency },
 ): Promise<PayoutQuote> {
   return enginePost<PayoutQuote>('/v1/payouts/quote', await token(), req, SAFE_TO_REPLAY);
 }
