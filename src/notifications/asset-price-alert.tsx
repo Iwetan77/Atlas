@@ -12,7 +12,7 @@ import { Text } from '@/components/ui/text';
 import { currencySymbol, formatPrice } from '@/format/money';
 import { NotificationDeviceControl } from '@/notifications/device-control';
 import { useSettings } from '@/settings/context';
-import { colors, fonts, radii, spacing, themedStyles } from '@/theme';
+import { colors, fonts, maxFontScale, radii, spacing, themedStyles } from '@/theme';
 
 type Alert = { id: string; targetUsd: string; target?: Money; displayTarget?: Money; direction: 'above' | 'below'; state: string };
 const alertMoney = (alert: Alert): Money => alert.displayTarget ?? alert.target ?? { amount: alert.targetUsd, currency: 'USD' };
@@ -95,7 +95,7 @@ export function AssetPriceAlert({ assetId, symbol, name, iconUrl, price, visible
             <Text variant="label" color="textSecondary">Notify me at</Text><View style={styles.currency}><Text variant="label" color="accentPinkTint">{displayCurrency}</Text></View>
           </View>
             <View style={styles.amount}><Text style={styles.symbol} color="textSecondary">{currencySymbol(displayCurrency)}</Text>
-              <TextInput value={target}
+              <TextInput value={target} maxFontSizeMultiplier={maxFontScale}
                 // A comma from an Android number pad is its decimal point; elsewhere it groups thousands.
                 onChangeText={raw => setTarget((Platform.OS === 'android' ? raw.replace(/,/g, '.') : raw.replace(/,/g, '')).replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1'))}
                 onFocus={() => setTyping(true)} onBlur={() => setTyping(false)}

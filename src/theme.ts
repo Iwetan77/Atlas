@@ -229,6 +229,10 @@ export const type = {
 export type TypeVariant = keyof typeof type;
 
 
+// How far a phone's font-size setting may enlarge Atlas text. Past this, amounts, chips and buttons
+// stop fitting a 360-point-wide phone.
+export const maxFontScale = 1.15;
+
 // Web renders the phone layout centered instead of stretching it across a desktop screen.
 export const maxContentWidth = 520;
 

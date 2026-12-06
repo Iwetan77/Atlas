@@ -8,7 +8,7 @@ import { WebView } from 'react-native-webview';
 
 import { addressOrSearch, siteOf } from '@/components/web-browser/address';
 import { Icon, type IconName } from '@/components/ui/icon';
-import { colors, radii, spacing, type as typeScale, themedStyles } from '@/theme';
+import { colors, maxFontScale, radii, spacing, type as typeScale, themedStyles } from '@/theme';
 
 export function WebBrowser({ url: start }: { url: string }) {
   const insets = useSafeAreaInsets();
@@ -35,6 +35,7 @@ export function WebBrowser({ url: start }: { url: string }) {
           <Icon name={/^https:/i.test(current) ? 'lock-closed' : 'globe-outline'} size={14} color="textSecondary" />
           <TextInput
             ref={addressInput}
+            maxFontSizeMultiplier={maxFontScale}
             value={typed ?? siteOf(current)}
             onFocus={() => setTyped(current)}
             onBlur={() => setTyped(null)}

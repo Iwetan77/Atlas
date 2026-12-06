@@ -6,7 +6,7 @@ import { Card } from '@/components/ui/card';
 import { Text } from '@/components/ui/text';
 import { currencyInfo } from '@/format/currencies';
 import { currencySymbol, formatMoney, groupDigits } from '@/format/money';
-import { colors, radii, spacing, type as typeScale, themedStyles } from '@/theme';
+import { colors, maxFontScale, radii, spacing, type as typeScale, themedStyles } from '@/theme';
 
 
 // Raw decimal string in and out ("10000.5"); shown grouped ("10,000.5") with the currency symbol.
@@ -61,6 +61,7 @@ export function AmountInput({
           placeholder="0"
           placeholderTextColor={colors.textDisabled}
           keyboardType="decimal-pad"
+          maxFontSizeMultiplier={maxFontScale}
           style={styles.input}
           selectionColor={colors.accentPink}
           underlineColorAndroid="transparent"
