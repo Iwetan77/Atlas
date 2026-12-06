@@ -160,11 +160,11 @@ export default function DepositScreen() {
       />
 
       {other && !deposit ? (
-        <Card style={styles.card}>
+        <View style={styles.card}>
           <AmountInput label="Amount" value={amount} onChange={setAmount} currency={displayCurrency} />
           {problem ? <MoneyError message={problem} /> : null}
           <PillButton label="Get address" loading={busy} disabled={!(Number(amount) > 0)} onPress={getAddress} />
-        </Card>
+        </View>
       ) : null}
 
       {address && (own || deposit) ? (

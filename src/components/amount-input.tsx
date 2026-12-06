@@ -90,7 +90,7 @@ export function AmountInput({
             })
           : currencyInfo(currency).quick.map((q) => (
               <Pressable key={q} onPress={() => onChange(String(q))} style={styles.chip}>
-                <Text variant="label">{formatMoney({ amount: String(q), currency }).replace(/\.00$/, '')}</Text>
+                <Text variant="label" numberOfLines={1} adjustsFontSizeToFit>{formatMoney({ amount: String(q), currency }).replace(/\.00$/, '')}</Text>
               </Pressable>
             ))}
         {/* Selling: 25%, 50%, 75%, then Max; typing is the custom amount. */}
@@ -126,9 +126,13 @@ const styles = themedStyles(() => ({
     flexDirection: 'row',
     gap: spacing.sm,
   },
+  // The chips share the row, so the three amounts always fit, however narrow the phone.
   chip: {
+    flex: 1,
+    maxWidth: 120,
+    alignItems: 'center',
     paddingVertical: spacing.xs + 2,
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: spacing.sm,
     borderRadius: radii.pill,
     backgroundColor: colors.bgSurfaceAlt,
   },
