@@ -1,6 +1,6 @@
 import { Connection } from '@solana/web3.js';
 import { type Chain, createPublicClient, http, type PublicClient } from 'viem';
-import { arc as arcChain, base, mainnet, monad, polygon } from 'viem/chains';
+import { arc as arcChain, base, celo, mainnet, monad, polygon } from 'viem/chains';
 
 import type { SentTx, UnsignedTx } from '@/api/contract';
 import { solana } from '@/config';
@@ -13,6 +13,7 @@ const arc = { ...arcChain, rpcUrls: { default: { http: ['https://rpc.mainnet.arc
 export const evmChains = {
   arc,
   base,
+  celo,
   ethereum: mainnet,
   monad,
   polygon,
@@ -20,12 +21,13 @@ export const evmChains = {
 
 // Every EVM network the app will sign on, and which `chain` family each belongs to. A plan names
 // its network by chainId; anything else is refused rather than guessed.
-const KNOWN_EVM: Record<number, { chain: Chain; family: 'base' | 'ethereum' | 'monad' | 'polygon' | 'arc' }> = {
+const KNOWN_EVM: Record<number, { chain: Chain; family: 'base' | 'ethereum' | 'monad' | 'polygon' | 'arc' | 'celo' }> = {
   [base.id]: { chain: base, family: 'base' },
   [mainnet.id]: { chain: mainnet, family: 'ethereum' },
   [monad.id]: { chain: monad, family: 'monad' },
   [polygon.id]: { chain: polygon, family: 'polygon' },
   [arc.id]: { chain: arc, family: 'arc' },
+  [celo.id]: { chain: celo, family: 'celo' },
 };
 
 // Privy must know every chain it may send on; the build's default Base goes first.

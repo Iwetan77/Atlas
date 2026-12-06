@@ -4,7 +4,7 @@ import type { BalanceResponse, Money } from '@/api/contract';
 // The two balances inside the one on Home. Spendable is cash in the Base wallet: it pays sends,
 // cash-outs and savings. Trading is cash in the Solana wallet: it pays trades, perps and predictions.
 // Engines from before this split don't send them, so they're read from the holdings the same way.
-function walletCash(balance: BalanceResponse, chain: 'base' | 'solana' | 'arc'): number {
+function walletCash(balance: BalanceResponse, chain: 'base' | 'solana' | 'arc' | 'celo'): number {
   return balance.holdings
     .filter((h) => h.kind === 'cash' && (h.location ?? 'wallet') === 'wallet' && h.chain === chain)
     .reduce((sum, h) => sum + Number(h.value.amount), 0);
@@ -17,6 +17,11 @@ export function spendableAmount(balance: BalanceResponse): number {
 // Cash on Arc: part of the balance, moved into Spendable before it's sent.
 export function arcAmount(balance: BalanceResponse): number {
   return walletCash(balance, 'arc');
+}
+
+// USDC, USDT or a country's coin at the user's own Celo address, moved into Spendable in one go.
+export function celoAmount(balance: BalanceResponse): number {
+  return walletCash(balance, 'celo');
 }
 
 export function tradingAmount(balance: BalanceResponse): number {

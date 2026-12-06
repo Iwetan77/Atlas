@@ -8,6 +8,7 @@ import { numberToHex } from 'viem';
 
 import { predictionGeo } from '@/api/predictions';
 import type { PrivyApprovalRequest, SentTx, UnsignedTx } from '@/api/contract';
+import { isFeeCurrencyTx, sendFeeCurrencyTx } from '@/signing/celo';
 import { evmChainFor, solanaConnection } from '@/signing/chains';
 import { withDomainType } from '@/signing/typed-data';
 import type { Signer } from '@/signing/types';
@@ -53,6 +54,12 @@ export function useSigner(): Signer {
         const chainId = evmChainFor(tx).id;
         const provider = await ethWallet.getProvider();
         checkSession(session);
+        // Celo, gas paid in the coin moved: the wallet signs the transaction's hash.
+        if (isFeeCurrencyTx(tx)) {
+          const id = await sendFeeCurrencyTx(tx, ethWallet.address as `0x${string}`, async (hash) =>
+            String(await provider.request({ method: 'secp256k1_sign', params: [hash] })) as `0x${string}`);
+          return { chain: tx.chain, id };
+        }
         const hash = await provider.request({
           method: 'eth_sendTransaction',
           params: [
