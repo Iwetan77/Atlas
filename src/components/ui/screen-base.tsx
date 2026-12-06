@@ -275,11 +275,16 @@ export function Screen({ scroll = true, refreshing = false, onRefresh, stickyTit
         content
       );
   return (
-    <SafeAreaView style={styles.root} edges={['top', 'left', 'right']}>
+    <SafeAreaView style={styles.root} edges={EDGES}>
       {avoid ? <KeyboardAvoidingView style={styles.root} behavior={avoid}>{body}</KeyboardAvoidingView> : body}
     </SafeAreaView>
   );
 }
+
+// On phones the screen also stops above Android's nav keys or gesture bar (and the iPhone's home
+// indicator), so its last button is never under them; in a tab only the tab bar is down there, so
+// nothing is added. The website keeps drawing to the bottom edge.
+const EDGES = Platform.OS === 'web' ? (['top', 'left', 'right'] as const) : (['top', 'left', 'right', 'bottom'] as const);
 
 // `joined`: the pinned search sits right under it, so the two read as one bar (one line, below both).
 function StickyBar({
