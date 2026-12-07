@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useState } from 'react';
 
 import { engineGet, enginePost, SAFE_TO_REPLAY } from '@/api/client';
@@ -67,6 +68,9 @@ export function usePredictionMarkets(query: string) {
   return { markets, error, loading, reload: () => setRefresh((v) => v + 1) };
 }
 // For you: open events ranked for the user's country (football and home politics first in Lagos).
+// The last feed is kept on the device, so For you shows at once and refreshes underneath; an error
+// only counts when there's nothing to show.
+const FEED_KEY = (country: string | null) => `atlas.predictions.feed.v1:${country ?? 'any'}`;
 export function usePredictionFeed(country: string | null, enabled: boolean) {
   const { authenticated, getAccessToken } = useAtlasAuth();
   const [events, setEvents] = useState<PredictionEvent[] | null>(null);
@@ -76,13 +80,21 @@ export function usePredictionFeed(country: string | null, enabled: boolean) {
   useEffect(() => {
     if (!authenticated || !enabled) return;
     let active = true;
+    let fresh = false;
+    let kept = false;
+    AsyncStorage.getItem(FEED_KEY(country)).then((raw) => {
+      if (!active || fresh || !raw) return;
+      try { const held = JSON.parse(raw) as PredictionEvent[]; if (Array.isArray(held) && held.length) { kept = true; setEvents(held); } } catch { /* refetch below */ }
+    }).catch(() => {});
     const timer = setTimeout(async () => {
       setLoading(true);
       try {
         const data = await engineGet<{ events: PredictionEvent[] }>(
           '/v1/predictions/feed' + (country ? '?country=' + encodeURIComponent(country) : ''), await getAccessToken(), { timeoutMs: 20_000 });
+        fresh = true;
         if (active) { setEvents(data.events); setError(null); }
-      } catch (e) { if (active) setError(e instanceof Error ? e.message : 'Markets could not load.'); }
+        AsyncStorage.setItem(FEED_KEY(country), JSON.stringify(data.events)).catch(() => {});
+      } catch (e) { if (active && !kept) setError(e instanceof Error ? e.message : 'Markets could not load.'); }
       finally { if (active) setLoading(false); }
     }, 0);
     return () => { active = false; clearTimeout(timer); };
