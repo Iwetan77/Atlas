@@ -116,6 +116,13 @@ export default function TradeScreen() {
           <Text color="textSecondary">
             {query.trim() ? `Nothing matches “${query.trim()}”. Try a name, a ticker, or paste the token's address.` : 'No markets to show right now.'}
           </Text>
+          {query.trim() && incomplete ? (
+            <Pressable onPress={reload} hitSlop={8} accessibilityRole="button">
+              <Text variant="label" color="accentPinkTint">
+                Look again
+              </Text>
+            </Pressable>
+          ) : null}
         </Card>
       )}
     </Screen>
