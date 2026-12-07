@@ -118,13 +118,6 @@ export default function ProfileScreen() {
             </Text>
           </Pressable>
         ) : null}
-        {/* Privy wallets come back with the login itself: no seed phrase to write down. */}
-        <View style={styles.backedUp}>
-          <Icon name="shield-checkmark" size={14} color="success" />
-          <Text variant="label" color="success">
-            Backed up with your login
-          </Text>
-        </View>
       </Card>
 
       <Text variant="overline" color="textSecondary">Security</Text>
@@ -370,15 +363,6 @@ const styles = themedStyles(() => ({
     borderColor: colors.bgSurface,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  backedUp: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    paddingVertical: spacing.xs,
-    paddingHorizontal: spacing.md,
-    borderRadius: radii.pill,
-    backgroundColor: colors.successDim,
   },
   group: {
     paddingVertical: spacing.sm,
