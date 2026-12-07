@@ -31,7 +31,7 @@ import { QuoteTimer } from '@/components/quote-timer';
 type Phase =
   | { kind: 'edit' }
   | { kind: 'sending' }
-  | { kind: 'done'; arrived: boolean; quote: WithdrawQuote }
+  | { kind: 'done'; arrived: boolean; quote: WithdrawQuote; started?: boolean }
   | { kind: 'failed'; message: string };
 
 // "9WzDXw…AWWM": enough of an address to recognise it.
@@ -94,7 +94,8 @@ export default function WithdrawToWalletScreen() {
       else setPhase({ kind: 'done', arrived: final.state === 'filled', quote });
     } catch (e) {
       // Bitcoin and some networks take minutes: the money has left, Activity follows it.
-      if (e instanceof StillSettling) setPhase({ kind: 'done', arrived: false, quote });
+      // Still getting the wallet ready (its gas top-up): nothing has gone out yet.
+      if (e instanceof StillSettling) setPhase({ kind: 'done', arrived: false, quote, started: e.stage !== 'fund' });
       else setPhase({ kind: 'failed', message: friendlyTxError(e) });
     }
   };
@@ -105,11 +106,13 @@ export default function WithdrawToWalletScreen() {
     return (
       <ResultView
         moment="send"
-        title={phase.arrived ? 'Withdrawn' : 'On its way'}
+        title={phase.arrived ? 'Withdrawn' : phase.started === false ? 'Getting ready' : 'On its way'}
         subtitle={
           phase.arrived
             ? `About ${coins} arrived at ${short(q.address)} on ${q.network}.`
-            : `About ${coins} is going to ${short(q.address)} on ${q.network}. Activity shows when it arrives.`
+            : phase.started === false
+              ? 'Nothing has left your balance yet. Activity shows how it ends.'
+              : `About ${coins} is going to ${short(q.address)} on ${q.network}. Activity shows when it arrives.`
         }>
         <PillButton label="Done" onPress={() => router.navigate('/')} />
       </ResultView>

@@ -15,8 +15,9 @@ const SUBMIT_TIMEOUT_MS = 30_000;
 const SETTLE_POLL_MS = 2_000;
 const POLL_REQUEST_TIMEOUT_MS = 15_000;
 const SETTLE_TIMEOUT_MS = 120_000;
-// Moving money to a venue first (perps margin, cash between chains) can take minutes; the engine gives it up to ten.
-const FUND_TIMEOUT_MS = 11 * 60_000;
+// Moving money to a venue first (perps margin, cash between chains) can take minutes, and a Base gas
+// top-up's order on CoW stays open up to twenty (its permit 25): wait until the engine knows how it ended.
+const FUND_TIMEOUT_MS = 26 * 60_000;
 
 // What was already sent or signed for each step of an intent ('validate', then 'sign'). A step is
 // sent once: if reporting it to the engine drops, the same report goes again, and nothing is fetched
@@ -41,8 +42,9 @@ export async function submitIntent(token: Token, intentId: string, body: IntentS
 }
 
 // The engine hasn't settled the intent within our wait. It isn't a failure: it may still complete.
+// `stage` is where it was: at 'fund' nothing of the action itself has gone out yet.
 export class StillSettling extends Error {
-  constructor() {
+  constructor(readonly stage?: string) {
     super('Still processing. Check your balance in a minute.');
   }
 }
@@ -66,7 +68,7 @@ export async function waitForIntent(
       deadline = Date.now() + (stage === 'fund' ? FUND_TIMEOUT_MS : SETTLE_TIMEOUT_MS);
       onStatus?.(status);
     }
-    if (Date.now() > deadline) throw new StillSettling();
+    if (Date.now() > deadline) throw new StillSettling(stage);
     // The engine hasn't seen a step the app already sent (its report was dropped): report it again.
     const unseen = reported.get(stepKey(status.intentId, status.stage));
     if (unseen) {
