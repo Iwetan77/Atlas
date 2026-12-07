@@ -2,7 +2,7 @@ import { router, type Href } from 'expo-router';
 import { Pressable, View } from 'react-native';
 
 import { Card } from '@/components/ui/card';
-import { Icon, type IconName } from '@/components/ui/icon';
+import { Icon } from '@/components/ui/icon';
 import { IconTile } from '@/components/ui/icon-tile';
 import { Screen } from '@/components/ui/screen';
 import { Text } from '@/components/ui/text';
@@ -10,39 +10,33 @@ import { colors, spacing, themedStyles } from '@/theme';
 import { DesktopColumns } from '@/components/web/columns';
 import { SpendableCard } from '@/components/send/spendable-card';
 
-// Send hub on the website (the phone uses Home's Send sheet): four ways out of the one balance.
+// Send hub on the website: the same four ways out as the phone's Send sheet.
 export default function SendScreen() {
   return (
     <Screen>
       <Text variant="title" style={styles.header}>
-        Send to
+        Send
       </Text>
       <SpendableCard />
 
       <DesktopColumns>
       <SendOption
-        href="/send/bank"
-        tile={
-          <View style={styles.cluster}>
-            <ClusterIcon icon="business-outline" bg={colors.tileBlue} ink="tileBlueInk" />
-            <ClusterIcon icon="phone-portrait-outline" bg={colors.tilePink} ink="tilePinkInk" offset />
-            <ClusterIcon icon="card-outline" bg={colors.tileNeutral} ink="textOnLight" offset />
-          </View>
-        }
-        title="Banks & Mobile Money"
-        subtitle="Straight to your bank or wallet"
+        href="/send/payout"
+        tile={<IconTile icon="globe-outline" tone="blue" />}
+        title="Pay out"
+        subtitle="Banks in Nigeria, local money in 15 more countries"
       />
       <SendOption
         href="/send/friend"
         tile={<IconTile icon="paper-plane-outline" />}
         title="Atlas Friends"
-        subtitle="Instant & free"
+        subtitle="To any @handle, instant and free"
       />
       <SendOption
         href="/send/link"
-        tile={<IconTile icon="logo-usd" tone="blue" />}
+        tile={<IconTile icon="link-outline" tone="blue" />}
         title="Atlas Link"
-        subtitle="Just share a link with text"
+        subtitle="Share a link anyone can claim"
       />
       <SendOption
         href="/send/wallet"
@@ -74,24 +68,6 @@ function SendOption({ href, tile, title, subtitle }: { href: Href; tile: React.R
   );
 }
 
-function ClusterIcon({
-  icon,
-  bg,
-  ink,
-  offset,
-}: {
-  icon: IconName;
-  bg: string;
-  ink: 'tileBlueInk' | 'tilePinkInk' | 'textOnLight';
-  offset?: boolean;
-}) {
-  return (
-    <View style={[styles.clusterIcon, { backgroundColor: bg }, offset && styles.clusterOffset]}>
-      <Icon name={icon} size={24} color={ink} />
-    </View>
-  );
-}
-
 const styles = themedStyles(() => ({
   header: {
     marginBottom: spacing.sm,
@@ -108,20 +84,5 @@ const styles = themedStyles(() => ({
   },
   optionText: {
     gap: spacing.xxs,
-  },
-  cluster: {
-    flexDirection: 'row',
-  },
-  clusterIcon: {
-    width: 56,
-    height: 56,
-    borderRadius: 16,
-    borderWidth: 3,
-    borderColor: colors.bgSurface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  clusterOffset: {
-    marginLeft: -14,
   },
 }));
