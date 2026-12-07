@@ -108,15 +108,10 @@ export function useAssets(category: AssetCategory, query: string) {
       const all = [...listed, ...found];
       setAssets(all);
       setIncomplete(rest instanceof Error || rest.searchComplete === false);
-      if (all.length === 0 && (rest instanceof Error || rest.searchComplete === false || listedError)) {
-        const cause = listedError ?? (rest instanceof Error ? rest : null);
-        setError(
-          cause instanceof EngineTimeout
-            ? 'Search is taking too long. Try again.'
-            : cause
-              ? errorMessage(cause)
-              : "Some results couldn't load. Try again in a moment.",
-        );
+      // Atlas's own list answered and nothing matched: that's no results, even when another chain
+      // was too slow to say (the page offers to look again). Only a failed main list is an error.
+      if (all.length === 0 && listedError) {
+        setError(listedError instanceof EngineTimeout ? 'Search is taking too long. Try again.' : errorMessage(listedError));
       }
     } catch (e) {
       if (stale()) return;
