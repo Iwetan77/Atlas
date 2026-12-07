@@ -2,6 +2,7 @@ import { NotificationBell } from '@/notifications/bell';
 import { Link, type Href, usePathname } from 'expo-router';
 import { type CSSProperties, type ReactNode } from 'react';
 
+import { useMe } from '@/api/send';
 import { useAtlasAuth } from '@/auth/context';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { useSettings } from '@/settings/context';
@@ -40,6 +41,9 @@ export function AtlasWordmark() {
 
 export function WebShell({ children }: { children: ReactNode }) {
   const { authenticated, email } = useAtlasAuth();
+  // Your photo in the corner, as on your account page; your initial until there is one.
+  const { me } = useMe();
+  const initial = (me?.handle?.[0] ?? email?.[0] ?? 'A').toUpperCase();
   const { displayCurrency } = useSettings();
   const path = usePathname();
   const desktop = useDesktop();
@@ -58,7 +62,7 @@ export function WebShell({ children }: { children: ReactNode }) {
       </WebLink>)}</nav>
       <div className="atlas-sidebar-bottom">
         <div className="atlas-pocket"><span className="atlas-pocket-icon"><Icon name="phone-portrait-outline" size={23} color="accentPinkTint" /></span><h3>Atlas, wherever.</h3><p>Your whole world of money. Right in your pocket.</p><WebLink href="/install" className="atlas-btn atlas-btn-quiet">Get the app <Icon name="arrow-forward" size={16} /></WebLink></div>
-        <WebLink href="/profile" className="atlas-account-link"><span className="atlas-user-dot">{(email?.[0] ?? 'A').toUpperCase()}</span><span><strong>Your account</strong><small>Settings & preferences</small></span><Icon name="chevron-forward" size={16} color="textSecondary" /></WebLink>
+        <WebLink href="/profile" className="atlas-account-link"><span className="atlas-user-dot">{me?.avatar ? <img src={me.avatar} alt="" /> : initial}</span><span><strong>Your account</strong><small>Settings & preferences</small></span><Icon name="chevron-forward" size={16} color="textSecondary" /></WebLink>
       </div>
     </aside>
     <div className="atlas-workspace">
