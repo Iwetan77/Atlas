@@ -226,7 +226,6 @@ export function PredictionsHome({ inTab = false }: { inTab?: boolean }) {
 
       <View style={styles.footer}>
         <View style={styles.risk}>
-          <Icon name="shield-checkmark-outline" size={16} color="textSecondary" />
           <Text variant="caption" color="textSecondary" style={styles.flex}>
             A winning share pays out; a losing one can become worth nothing. Prices show the market&apos;s view, not a promise.
           </Text>
