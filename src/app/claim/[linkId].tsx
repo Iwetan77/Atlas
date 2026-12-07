@@ -6,8 +6,7 @@ import type { CashLink, IntentStatus } from '@/api/contract';
 import { StillSettling, waitForIntent } from '@/api/intents';
 import { claimCashLink, getCashLink, getCashLinkClaim } from '@/api/send';
 import { errorMessage, useAtlasAuth } from '@/auth/context';
-import { ClaimTo, type Destination } from '@/components/claim/claim-to';
-import { EmailOtpForm } from '@/components/email-otp-form';
+import { ClaimTo } from '@/components/claim/claim-to';
 import { Icon } from '@/components/ui/icon';
 import { PillButton } from '@/components/ui/pill-button';
 import { Screen } from '@/components/ui/screen';
@@ -22,11 +21,11 @@ type Phase =
   | { kind: 'view' } | { kind: 'claiming' } | { kind: 'pending' } | { kind: 'done' } | { kind: 'failed'; message: string }
   // Sent to a bank or an @handle from this page: on its way, then delivered.
   | { kind: 'sent'; label: string } | { kind: 'delivered'; label: string };
-type Mode = Destination | 'atlas';
-const MODES: { key: Mode; label: string; icon: 'business-outline' | 'at' | 'wallet-outline' }[] = [
+// A bank account, or an Atlas handle (your own balance when you're signed in).
+type Mode = 'bank' | 'atlas';
+const MODES: { key: Mode; label: string; icon: 'business-outline' | 'at' }[] = [
   { key: 'bank', label: 'Bank', icon: 'business-outline' },
-  { key: 'handle', label: '@handle', icon: 'at' },
-  { key: 'atlas', label: 'My Atlas', icon: 'wallet-outline' },
+  { key: 'atlas', label: 'Atlas handle', icon: 'at' },
 ];
 
 // The private fragment survives Google redirects, wallet setup, PIN setup and navigator remounts.
@@ -40,14 +39,13 @@ export default function ClaimScreen() {
     : k;
   const secret = decodeLinkSecret(fromUrl ?? k ?? '') || pendingClaimSecret(id);
   const paymentPin = usePaymentPin();
-  const { authenticated, userId, getAccessToken, loginWithGoogle, googleLoading, googleError, emailLogin } = useAtlasAuth();
+  const { authenticated, userId, getAccessToken } = useAtlasAuth();
   const session = useRef({ userId, mounted: true });
   useLayoutEffect(() => { session.current.userId = userId; }, [userId]);
   const sending = useRef(false);
   const [link, setLink] = useState<CashLink | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [phase, setPhase] = useState<Phase>({ kind: 'view' });
-  const [useEmail, setUseEmail] = useState(false);
   // Where it goes: someone already signed in to Atlas starts on their own balance.
   const [mode, setMode] = useState<Mode | null>(null);
   const shownMode: Mode = mode ?? (authenticated ? 'atlas' : 'bank');
@@ -177,25 +175,25 @@ export default function ClaimScreen() {
   const from = link?.sender.handle ? `@${link.sender.handle}` : link?.sender.displayName ?? 'Someone';
 
   return <Screen style={styles.screen}>
-    <View style={styles.wordmark}><Image source={require('../../../assets/images/icon.png')} style={styles.logo} />
-      <Text variant="title">atlas<Text variant="title" color="accentPink">.</Text></Text></View>
+    {Platform.OS === 'web' ? null : <View style={styles.wordmark}><Image source={require('../../../assets/images/icon.png')} style={styles.logo} />
+      <Text variant="title">atlas<Text variant="title" color="accentPink">.</Text></Text></View>}
     {!link ? <View style={styles.loading}>{loadError ? <>
       <Text variant="heading">This link couldn&apos;t open</Text><Text color="textSecondary">{loadError}</Text>
       <PillButton label="Try again" tone="secondary" onPress={() => load().catch((error) => setLoadError(errorMessage(error)))} />
     </> : <ActivityIndicator color={colors.accentPink} />}</View> : <>
       <View style={styles.gift}>
         <View style={styles.giftIcon}><Icon name={delivered ? 'checkmark' : 'gift-outline'} size={32} color="textOnAccent" /></View>
-        <Text variant="overline" style={styles.giftLabel}>{phase.kind === 'done' ? 'IN YOUR ATLAS BALANCE' : phase.kind === 'delivered' ? 'SENT' : `A GIFT FROM ${from.toUpperCase()}`}</Text>
+        <Text variant="overline" style={styles.giftLabel}>{phase.kind === 'done' ? 'IN YOUR ATLAS BALANCE' : phase.kind === 'delivered' ? 'CLAIMED' : `A GIFT FROM ${from.toUpperCase()}`}</Text>
         <Text variant="display" style={styles.amount}>{formatMoney(link.amount)}</Text>
         {link.message ? <Text style={styles.note}>“{link.message}”</Text> : null}
         {phase.kind === 'sent' || phase.kind === 'delivered' ? <View style={styles.giftFooter}><Icon name={phase.kind === 'delivered' ? 'checkmark-circle-outline' : 'time-outline'} size={15} color="textOnAccent" />
           <Text variant="caption" style={styles.giftLabel}>{phase.label}</Text></View> : null}
       </View>
       {phase.kind === 'delivered' ? <View style={styles.loading}>
-        <Text variant="heading" style={styles.center}>{phase.label.startsWith('@') ? `Sent to ${phase.label}` : 'Sent to the bank'}</Text>
+        <Text variant="heading" style={styles.center}>{phase.label.startsWith('@') ? `Claimed to ${phase.label}` : 'Claimed to your bank'}</Text>
         <PillButton label="Get Atlas" tone="secondary" icon="sparkles-outline" onPress={() => router.replace('/')} />
       </View> : phase.kind === 'sent' ? <View style={styles.loading}>
-        <ActivityIndicator color={colors.accentPink} /><Text variant="heading" style={styles.center}>Sending to {phase.label.startsWith('@') ? phase.label : 'the bank'}</Text>
+        <ActivityIndicator color={colors.accentPink} /><Text variant="heading" style={styles.center}>Claiming to {phase.label.startsWith('@') ? phase.label : 'your bank'}</Text>
       </View> : phase.kind === 'done' ? <>
         <Text variant="heading" style={styles.center}>Your money has arrived</Text>
         <PillButton label="Open Atlas" onPress={() => router.replace('/')} />
@@ -217,19 +215,12 @@ export default function ClaimScreen() {
             </Pressable>;
           })}
         </View>
-        {phase.kind === 'failed' && shownMode !== 'atlas' ? <Text color="danger" accessibilityRole="alert">{phase.message}</Text> : null}
-        {shownMode !== 'atlas' ? <ClaimTo link={link} secret={secret} destination={shownMode} onSent={(label) => setPhase({ kind: 'sent', label })} />
-      : authenticated ? <>
         {phase.kind === 'failed' ? <Text color="danger" accessibilityRole="alert">{phase.message}</Text> : null}
+        {shownMode === 'bank' ? <ClaimTo link={link} secret={secret} destination="bank" onSent={(label) => setPhase({ kind: 'sent', label })} />
+      : authenticated ? <>
         <Text color="textSecondary" style={styles.center}>Your gift is ready. Tap below to receive it.</Text>
         <PillButton label={`Claim ${formatMoney(link.amount)}`} icon="gift-outline" onPress={claim} />
-      </> : useEmail ? <EmailOtpForm flow={emailLogin} /> : <View style={styles.actions}>
-        <Text variant="heading" style={styles.center}>Sign in to receive your gift</Text>
-        <Text color="textSecondary" style={styles.center}>New to Atlas? Set up your username and PIN, then come straight back to claim your money.</Text>
-        <PillButton label="Continue with Google" icon="logo-google" loading={googleLoading} onPress={() => { rememberPendingClaim(id, secret, pathname); loginWithGoogle(); }} />
-        <PillButton label="Continue with email" icon="mail-outline" tone="secondary" onPress={() => { rememberPendingClaim(id, secret, pathname); setUseEmail(true); }} />
-        {googleError ? <Text color="danger">{googleError}</Text> : null}
-      </View>}
+      </> : <ClaimTo link={link} secret={secret} destination="handle" onSent={(label) => setPhase({ kind: 'sent', label })} />}
       </>}
     </>}
   </Screen>;

@@ -147,7 +147,7 @@ function HandleClaim({ link, secret, onSent }: { link: CashLink; secret: string;
           <Field
             value={raw}
             onChangeText={setRaw}
-            placeholder="@handle"
+            placeholder="Claim to Atlas handle"
             autoCapitalize="none"
             autoCorrect={false}
             autoComplete="off"
@@ -247,7 +247,7 @@ function Review({
       {quote ? (
         <View style={styles.figures}>
           <View style={styles.line}>
-            <Text color="textSecondary">{quote.to.type === 'bank' ? 'Bank gets' : 'They get'}</Text>
+            <Text color="textSecondary">You get</Text>
             <Text variant="heading">{formatMoney(quote.get)}</Text>
           </View>
           {quote.fee ? (
@@ -264,7 +264,7 @@ function Review({
         </Text>
       ) : null}
       <PillButton
-        label={quote ? `Send ${formatMoney(quote.get)}` : 'Send'}
+        label={quote ? `Claim ${formatMoney(quote.get)}` : 'Claim'}
         icon="arrow-forward"
         disabled={!quote}
         loading={sending}
