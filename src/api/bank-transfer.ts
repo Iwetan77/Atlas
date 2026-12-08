@@ -5,7 +5,8 @@ type Token = () => Promise<string | null>;
 
 // What to transfer for `naira` to land in the balance (the fees go on top); nothing is opened yet.
 export async function quoteBankTransfer(token: Token, naira: string, currency: DisplayCurrency): Promise<BankTransferQuote> {
-  return enginePost<BankTransferQuote>('/v1/onramp/bank/quote', await token(), { amount: naira, currency, receive: true }, SAFE_TO_REPLAY);
+  // A hung request would leave the preview blank with no word why; past this it says so.
+  return enginePost<BankTransferQuote>('/v1/onramp/bank/quote', await token(), { amount: naira, currency, receive: true }, { ...SAFE_TO_REPLAY, timeoutMs: 15_000 });
 }
 
 // Opens a one-time account. Not replayed: a retry would open a second one.

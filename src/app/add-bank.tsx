@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { bankTransferStatus, openBankTransfer, quoteBankTransfer } from '@/api/bank-transfer';
+import { EngineTimeout, EngineUnreachable } from '@/api/client';
 import type { BankTransfer, BankTransferQuote, BankTransferState } from '@/api/contract';
 import { errorMessage, useAtlasAuth } from '@/auth/context';
 import { AmountInput } from '@/components/amount-input';
@@ -68,7 +69,8 @@ export default function AddByBankScreen() {
     const id = setTimeout(() => {
       quoteBankTransfer(getAccessToken, amount, displayCurrency).then(
         (q) => live && setQuote({ naira: amount, quote: q }),
-        (e) => live && setQuoteError({ naira: amount, message: errorMessage(e) }),
+        // A slow or lost connection only skips the preview; the button still opens the account.
+        (e) => live && !(e instanceof EngineTimeout || e instanceof EngineUnreachable) && setQuoteError({ naira: amount, message: errorMessage(e) }),
       );
     }, 400);
     return () => {
@@ -140,7 +142,9 @@ export default function AddByBankScreen() {
           ) : null}
           {previewError ? <Text color="danger">{previewError}</Text> : null}
           {problem ? <MoneyError message={problem} /> : null}
-          <PillButton label="Get account details" loading={opening} disabled={!preview || opening} onPress={open} />
+          {/* The preview only shows the numbers: the account is priced again when it opens, so a slow
+              or missing preview never holds the button back. A refusal (too small) does. */}
+          <PillButton label="Get account details" loading={opening} disabled={!ready || !!previewError || opening} onPress={open} />
           <Text variant="caption" color="textSecondary">
             You’ll get a one-time account for this exact amount. The rate is locked for about 20 minutes.
           </Text>
