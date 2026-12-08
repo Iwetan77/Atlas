@@ -1,14 +1,13 @@
 import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { bankTransferStatus, openBankTransfer, quoteBankTransfer } from '@/api/bank-transfer';
 import type { BankTransfer, BankTransferQuote, BankTransferState } from '@/api/contract';
 import { errorMessage, useAtlasAuth } from '@/auth/context';
 import { AmountInput } from '@/components/amount-input';
 import { MoneyError } from '@/components/money-error';
-import { ResultView } from '@/components/result-view';
 import { BackHeader } from '@/components/ui/back-header';
 import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
@@ -45,6 +44,8 @@ export default function AddByBankScreen() {
   const [opening, setOpening] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
+  // They said they've paid: the screen waits on their bank instead of showing the account.
+  const [sent, setSent] = useState(false);
   const [now, setNow] = useState(() => Date.now());
 
   // Opened from the Add money sheet: leaving before an account opens goes back to that list.
@@ -114,16 +115,7 @@ export default function AddByBankScreen() {
     setTimeout(() => setCopied((c) => (c === key ? null : c)), 2000);
   };
 
-  if (transfer?.state === 'completed') {
-    return (
-      <ResultView title={`${formatMoney(transfer.receive)} added`} subtitle="It’s in your balance now.">
-        <PillButton label="Done" onPress={() => router.navigate('/')} />
-      </ResultView>
-    );
-  }
-
   const secondsLeft = transfer ? Math.max(0, Math.floor((transfer.expiresAtUnixMs - now) / 1000)) : 0;
-  const waiting = transfer?.state === 'waiting';
 
   return (
     <Screen>
@@ -154,50 +146,18 @@ export default function AddByBankScreen() {
           </Text>
         </>
       ) : (
-        <Card style={styles.card}>
-          <Text variant="label" color="textSecondary">
-            Transfer exactly
-          </Text>
-          <CopyLine
-            value={formatExactMoney(transfer.pay)}
-            big
-            copied={copied === 'amount'}
-            onCopy={() => copy('amount', transfer.pay.amount)}
-          />
-          <Text variant="label" color="textSecondary">
-            To
-          </Text>
-          <CopyLine
-            value={transfer.accountNumber}
-            copied={copied === 'account'}
-            onCopy={() => copy('account', transfer.accountNumber)}
-          />
-          <Text variant="bodyStrong">{transfer.bankName}</Text>
-          <Text color="textSecondary">{transfer.accountName}</Text>
-          <View style={styles.divider} />
-          <Row label="You get" value={formatMoney(transfer.receive)} strong />
-          <View style={styles.status}>
-            <Icon
-              name={transfer.state === 'failed' || transfer.state === 'expired' ? 'alert-circle' : 'time-outline'}
-              size={18}
-              color={transfer.state === 'failed' || transfer.state === 'expired' ? 'danger' : 'textSecondary'}
-            />
-            <Text variant="bodyStrong">{PROGRESS[transfer.state]}</Text>
-          </View>
-          {transfer.message ? <Text color="textSecondary">{transfer.message}</Text> : null}
-          {waiting ? (
-            <Text variant="caption" color={secondsLeft < 300 ? 'danger' : 'textSecondary'}>
-              {secondsLeft > 0
-                ? `Send it within ${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, '0')}.`
-                : 'The time to send has run out. Don’t send to this account.'}{' '}
-              Send the exact amount from your own bank account. A different amount is sent back to you (from
-              Fidelity Bank, it fails).
-            </Text>
-          ) : null}
-          {transfer.state === 'failed' || transfer.state === 'expired' ? (
-            <PillButton label="Start again" tone="secondary" onPress={() => setTransfer(null)} />
-          ) : null}
-        </Card>
+        <TransferPanel
+          transfer={transfer}
+          secondsLeft={secondsLeft}
+          copied={copied}
+          onCopy={copy}
+          sent={sent}
+          onSent={setSent}
+          onRestart={() => {
+            setSent(false);
+            setTransfer(null);
+          }}
+        />
       )}
     </Screen>
   );
@@ -212,20 +172,112 @@ function Row({ label, value, strong }: { label: string; value: string; strong?: 
   );
 }
 
-function CopyLine({ value, big, copied, onCopy }: { value: string; big?: boolean; copied: boolean; onCopy: () => void }) {
+// The account to pay while it waits; then the money on its way (a pink arrow) and in (a green check).
+export function TransferPanel({
+  transfer,
+  secondsLeft,
+  copied,
+  onCopy,
+  sent,
+  onSent,
+  onRestart,
+}: {
+  transfer: BankTransfer;
+  secondsLeft: number;
+  copied: string | null;
+  onCopy: (key: string, value: string) => void;
+  sent: boolean;
+  onSent: (sent: boolean) => void;
+  onRestart: () => void;
+}) {
+  if (transfer.state === 'waiting' && !sent) {
+    return (
+      <>
+        <View style={styles.hero}>
+          <Text variant="caption" color="textSecondary">
+            Send exactly
+          </Text>
+          <Text selectable variant="title">
+            {formatExactMoney(transfer.pay)}
+          </Text>
+          <CopyChip label="Copy amount" copied={copied === 'amount'} onPress={() => onCopy('amount', transfer.pay.amount)} />
+        </View>
+        <Card style={styles.card}>
+          <View>
+            <Text variant="bodyStrong">{transfer.bankName}</Text>
+            <Text variant="caption" color="textSecondary">
+              {transfer.accountName}
+            </Text>
+          </View>
+          <Pressable
+            onPress={() => onCopy('account', transfer.accountNumber)}
+            accessibilityRole="button"
+            accessibilityLabel={`Copy ${transfer.accountNumber}`}
+            style={({ pressed }) => [styles.copy, pressed && styles.pressed]}>
+            <Text selectable variant="heading" style={styles.copyText}>
+              {grouped(transfer.accountNumber)}
+            </Text>
+            <Icon
+              name={copied === 'account' ? 'checkmark-circle' : 'copy-outline'}
+              size={20}
+              color={copied === 'account' ? 'success' : 'accentPinkTint'}
+            />
+          </Pressable>
+          <Row label="You get" value={formatMoney(transfer.receive)} strong />
+        </Card>
+        <Text variant="caption" color={secondsLeft < 300 ? 'danger' : 'textSecondary'} style={styles.center}>
+          {secondsLeft > 0
+            ? `Send within ${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, '0')} from your own account. Fidelity Bank won’t work.`
+            : 'The time to send has run out. Don’t send to this account.'}
+        </Text>
+        {secondsLeft > 0 ? <PillButton label="I’ve sent it" onPress={() => onSent(true)} /> : null}
+      </>
+    );
+  }
+  const stopped = transfer.state === 'failed' || transfer.state === 'expired';
+  const done = transfer.state === 'completed';
   return (
-    <Pressable
-      onPress={onCopy}
-      accessibilityRole="button"
-      accessibilityLabel={`Copy ${value}`}
-      style={({ pressed }) => [styles.copy, pressed && styles.pressed]}>
-      <Text selectable variant={big ? 'title' : 'heading'} style={styles.copyText}>
-        {value}
+    <>
+      <View style={styles.hero}>
+        <View style={[styles.badge, done && styles.badgeDone, stopped && styles.badgeFailed]}>
+          <Icon name={stopped ? 'close' : done ? 'checkmark' : 'arrow-down'} size={30} color="textOnAccent" />
+        </View>
+        <Text variant="caption" color="textSecondary">
+          {transfer.state === 'waiting' ? 'Waiting for your bank' : PROGRESS[transfer.state]}
+        </Text>
+        <Text variant="title">{formatMoney(transfer.receive)}</Text>
+      </View>
+      <Card style={styles.card}>
+        <Row label="You sent" value={formatExactMoney(transfer.pay)} />
+        <Row label="To" value={`${transfer.bankName} · ${transfer.accountNumber.slice(-4)}`} />
+      </Card>
+      {transfer.message ? <Text color="textSecondary">{transfer.message}</Text> : null}
+      {stopped ? <PillButton label="Start again" tone="secondary" onPress={onRestart} /> : null}
+      {done ? <PillButton label="Done" onPress={() => router.navigate('/')} /> : null}
+      {transfer.state === 'waiting' ? (
+        <Pressable onPress={() => onSent(false)} hitSlop={8} accessibilityRole="button" style={styles.link}>
+          <Text variant="label" color="accentPinkTint">
+            See account details
+          </Text>
+        </Pressable>
+      ) : null}
+    </>
+  );
+}
+
+function CopyChip({ label, copied, onPress }: { label: string; copied: boolean; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [styles.chip, pressed && styles.pressed]}>
+      <Icon name={copied ? 'checkmark' : 'copy-outline'} size={14} color={copied ? 'success' : 'accentPinkTint'} />
+      <Text variant="label" color={copied ? 'success' : 'accentPinkTint'}>
+        {copied ? 'Copied' : label}
       </Text>
-      <Icon name={copied ? 'checkmark-circle' : 'copy-outline'} size={20} color={copied ? 'success' : 'textSecondary'} />
     </Pressable>
   );
 }
+
+// "9189269390" → "918 926 9390", easier to read out; copying keeps the plain digits.
+const grouped = (n: string) => (n.length === 10 ? `${n.slice(0, 3)} ${n.slice(3, 6)} ${n.slice(6)}` : n);
 
 const styles = themedStyles(() => ({
   card: {
@@ -250,13 +302,41 @@ const styles = themedStyles(() => ({
   pressed: {
     opacity: 0.8,
   },
-  divider: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: colors.border,
-  },
-  status: {
-    flexDirection: 'row',
+  hero: {
     alignItems: 'center',
     gap: spacing.xs,
+    paddingVertical: spacing.lg,
+  },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xxs,
+    marginTop: spacing.xs,
+    paddingVertical: spacing.xs,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.pill,
+    backgroundColor: colors.bgSurface,
+  },
+  badge: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.sm,
+    backgroundColor: colors.accentPink,
+  },
+  badgeDone: {
+    backgroundColor: colors.success,
+  },
+  badgeFailed: {
+    backgroundColor: colors.danger,
+  },
+  center: {
+    textAlign: 'center',
+  },
+  link: {
+    alignSelf: 'center',
+    paddingVertical: spacing.xs,
   },
 }));
