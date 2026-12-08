@@ -1,5 +1,5 @@
 import type { Tabs } from 'expo-router';
-import { useContext, useEffect, useRef, useState, type ComponentProps } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { Animated, Platform, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -11,56 +11,111 @@ type BarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0
 
 const HEIGHT = 60;
 const PAD = 6;
+const SLOT = 56;
+// Scrolled down, the bar shrinks to this; scrolling up, reaching the top or resting grows it back.
+const SMALL = 0.84;
+const REST_MS = 900;
+const web = Platform.OS === 'web';
 
-// A rounded bar that floats above the screen's edge, with a pink pill sliding to the open tab.
+// The floating bar's offset from the bottom edge: just above the home indicator or gesture bar. The
+// iPhone web app's full inset leaves a tall gap; 20 points clear the indicator.
+function useLift() {
+  const insets = useSafeAreaInsets();
+  return (web ? Math.min(insets.bottom, 20) : insets.bottom) + 10;
+}
+
+type Shared = { room: number; size: Animated.Value; scrolled: (y: number) => void; reset: () => void };
+const TabBarContext = createContext<Shared | null>(null);
+
+// Tab screens scroll under the floating bar: the room to keep below their content so the last of it
+// clears the bar, and where to report scrolling so the bar can shrink. Null outside the tabs.
+export function useTabBar() {
+  return useContext(TabBarContext);
+}
+
+export function TabBarProvider({ children }: { children: ReactNode }) {
+  const lift = useLift();
+  const [size] = useState(() => new Animated.Value(1));
+  const last = useRef(0);
+  const small = useRef(false);
+  const rest = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (rest.current) clearTimeout(rest.current); }, []);
+
+  const shared = useMemo<Shared>(() => {
+    const to = (s: boolean) => {
+      if (s === small.current) return;
+      small.current = s;
+      Animated.spring(size, { toValue: s ? SMALL : 1, useNativeDriver: !web, speed: 20, bounciness: 4 }).start();
+    };
+    const reset = () => {
+      if (rest.current) clearTimeout(rest.current);
+      last.current = 0;
+      to(false);
+    };
+    const scrolled = (y: number) => {
+      const moved = y - last.current;
+      if (Math.abs(moved) < 4) return;
+      last.current = y;
+      to(y > 40 && moved > 0);
+      if (rest.current) clearTimeout(rest.current);
+      rest.current = setTimeout(() => to(false), REST_MS);
+    };
+    return { room: HEIGHT + lift + 16, size, scrolled, reset };
+  }, [lift, size]);
+
+  return <TabBarContext.Provider value={shared}>{children}</TabBarContext.Provider>;
+}
+
+// A rounded bar floating over the screen, only as wide as its icons, with a pink pill sliding to the
+// open tab. It shrinks while the page scrolls down.
 export function TabBar({ state, navigation, tabs }: BarProps & { tabs: TabItem[] }) {
   const palette = useContext(PaletteContext) ?? colors;
-  const insets = useSafeAreaInsets();
-  const web = Platform.OS === 'web';
-  // The iPhone web app's full home-indicator inset leaves a tall empty band; 20 points clear it.
-  const bottom = web ? Math.min(insets.bottom, 20) : insets.bottom;
-  const [width, setWidth] = useState(0);
+  const shared = useTabBar();
+  const lift = useLift();
   const shown = tabs.filter((t) => state.routes.some((r) => r.name === t.name));
   const current = state.routes[state.index]?.name;
   const at = shown.findIndex((t) => t.name === current);
-  // Inside the 1-point border.
-  const slot = width > 0 ? (width - 2 - PAD * 2) / shown.length : 0;
-  const [x] = useState(() => new Animated.Value(0));
-  const placed = useRef(false);
+  const [x] = useState(() => new Animated.Value(Math.max(at, 0) * SLOT));
 
   useEffect(() => {
-    if (!slot || at < 0) return;
-    if (!placed.current) {
-      placed.current = true;
-      x.setValue(at * slot);
-      return;
-    }
-    Animated.spring(x, { toValue: at * slot, useNativeDriver: !web, speed: 18, bounciness: 6 }).start();
-  }, [at, slot, x, web]);
+    if (at < 0) return;
+    Animated.spring(x, { toValue: at * SLOT, useNativeDriver: !web, speed: 18, bounciness: 6 }).start();
+  }, [at, x]);
+  // A new tab starts with the bar full size.
+  const reset = shared?.reset;
+  useEffect(() => { reset?.(); }, [current, reset]);
 
   return (
-    <View style={{ backgroundColor: palette.bgBase, paddingHorizontal: 20, paddingTop: 6, paddingBottom: bottom + (web ? 8 : 10), alignItems: 'center' }}>
-      <View
-        onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
-        style={{
-          width: '100%',
-          maxWidth: 420,
-          height: HEIGHT,
-          borderRadius: HEIGHT / 2,
-          padding: PAD,
-          flexDirection: 'row',
-          backgroundColor: palette.bgTabBar,
-          borderWidth: 1,
-          borderColor: palette.border,
-        }}>
-        {slot > 0 && at >= 0 ? (
+    <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: lift, alignItems: 'center' }}>
+      <Animated.View
+        style={[
+          {
+            width: shown.length * SLOT + PAD * 2 + 2,
+            height: HEIGHT,
+            borderRadius: HEIGHT / 2,
+            padding: PAD,
+            flexDirection: 'row',
+            // A little see-through, so the page shows as it slides under (blurred on the website).
+            backgroundColor: `${palette.bgTabBar}EB`,
+            borderWidth: 1,
+            borderColor: palette.border,
+            shadowColor: '#000',
+            shadowOpacity: 0.35,
+            shadowRadius: 16,
+            shadowOffset: { width: 0, height: 6 },
+            elevation: 10,
+            transform: [{ scale: shared?.size ?? 1 }],
+          },
+          web && ({ backdropFilter: 'blur(18px)', WebkitBackdropFilter: 'blur(18px)' } as object),
+        ]}>
+        {at >= 0 ? (
           <Animated.View
             pointerEvents="none"
             style={{
               position: 'absolute',
               top: PAD,
               left: PAD,
-              width: slot,
+              width: SLOT,
               height: HEIGHT - 2 - PAD * 2,
               borderRadius: (HEIGHT - 2 - PAD * 2) / 2,
               backgroundColor: palette.accentPink,
@@ -83,12 +138,12 @@ export function TabBar({ state, navigation, tabs }: BarProps & { tabs: TabItem[]
               accessibilityState={{ selected: focused }}
               onPress={press}
               onLongPress={() => navigation.emit({ type: 'tabLongPress', target: route.key })}
-              style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+              style={{ width: SLOT, alignItems: 'center', justifyContent: 'center' }}>
               <Icon name={focused ? t.iconActive : t.icon} size={24} color={focused ? 'textOnAccent' : 'textSecondary'} />
             </Pressable>
           );
         })}
-      </View>
+      </Animated.View>
     </View>
   );
 }

@@ -1,6 +1,6 @@
 import { Tabs } from 'expo-router';
 
-import { TabBar, type TabItem } from '@/components/ui/tab-bar';
+import { TabBar, TabBarProvider, type TabItem } from '@/components/ui/tab-bar';
 import { colors } from '@/theme';
 import { useDesktop } from '@/web/use-desktop';
 
@@ -17,7 +17,7 @@ const BAR: TabItem[] = [
 
 export default function TabLayout() {
   const desktop = useDesktop();
-  return (
+  const tabs = (
     <Tabs
       tabBar={(props) => (desktop ? null : <TabBar {...props} tabs={BAR} />)}
       screenOptions={{
@@ -29,4 +29,6 @@ export default function TabLayout() {
       <Tabs.Screen name="send" options={{ href: null, title: 'Send' }} />
     </Tabs>
   );
+  // The desktop website keeps its sidebar: no bar, so no room kept for one.
+  return desktop ? tabs : <TabBarProvider>{tabs}</TabBarProvider>;
 }
