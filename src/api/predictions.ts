@@ -45,9 +45,12 @@ export async function predictionGeo(): Promise<boolean> {
   } finally { clearTimeout(timeout); }
 }
 
-export function usePredictionMarkets(query: string) {
+// A search (`query`), a topic (Polymarket's tag, ranked for `country`), or neither: today's busiest.
+export function usePredictionMarkets(query: string, topic = '', country: string | null = null) {
   const { authenticated, getAccessToken } = useAtlasAuth();
   const [markets, setMarkets] = useState<PredictionMarket[] | null>(null);
+  // The same results as whole events, like For you's (older engines send none).
+  const [events, setEvents] = useState<PredictionEvent[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [refresh, setRefresh] = useState(0);
@@ -57,15 +60,16 @@ export function usePredictionMarkets(query: string) {
     const timer = setTimeout(async () => {
       setLoading(true);
       try {
-        const data = await engineGet<{ markets: PredictionMarket[] }>(
-          '/v1/predictions/markets?q=' + encodeURIComponent(query.trim()), await getAccessToken(), { timeoutMs: 20_000 });
-        if (active) { setMarkets(data.markets); setError(null); }
+        const data = await engineGet<{ markets: PredictionMarket[]; events?: PredictionEvent[] }>(
+          '/v1/predictions/markets?q=' + encodeURIComponent(query.trim()) + '&topic=' + encodeURIComponent(topic)
+            + (country ? '&country=' + encodeURIComponent(country) : ''), await getAccessToken(), { timeoutMs: 20_000 });
+        if (active) { setMarkets(data.markets); setEvents(data.events ?? null); setError(null); }
       } catch (e) { if (active) setError(e instanceof Error ? e.message : 'Markets could not load.'); }
       finally { if (active) setLoading(false); }
     }, query ? 350 : 0);
     return () => { active = false; clearTimeout(timer); };
-  }, [authenticated, getAccessToken, query, refresh]);
-  return { markets, error, loading, reload: () => setRefresh((v) => v + 1) };
+  }, [authenticated, getAccessToken, query, topic, country, refresh]);
+  return { markets, events, error, loading, reload: () => setRefresh((v) => v + 1) };
 }
 // For you: open events ranked for the user's country (football and home politics first in Lagos).
 // The last feed is kept on the device, so For you shows at once and refreshes underneath; an error

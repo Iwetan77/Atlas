@@ -27,25 +27,26 @@ import { useSettings } from '@/settings/context';
 import { colors, radii, spacing, themedStyles } from '@/theme';
 import { useDesktop } from '@/web/use-desktop';
 
-// One sideways row of topics; each is a search on Polymarket. For you is today's events ranked for the
-// user's country; All is today's busiest markets anywhere.
+// One sideways row of topics; each is Polymarket's own tag ("soccer" is football, not the NFL), with
+// its events ranked for the user's country. For you is today's events ranked for the user's country;
+// All is today's busiest anywhere, ranked the same way.
 const FOR_YOU = '\u0000for-you';
-const TOPICS: { label: string; query: string }[] = [
-  { label: 'For you', query: FOR_YOU },
-  { label: 'Football', query: 'football' },
-  { label: 'Crypto', query: 'crypto' },
-  { label: 'Africa', query: 'africa' },
-  { label: 'Nigeria', query: 'nigeria' },
-  { label: 'Politics', query: 'politics' },
-  { label: 'Economy', query: 'economy' },
-  { label: 'Bitcoin', query: 'bitcoin' },
-  { label: 'Elections', query: 'election' },
-  { label: 'Fed rates', query: 'fed' },
-  { label: 'AI', query: 'ai' },
-  { label: 'Tech', query: 'tech' },
-  { label: 'World', query: 'geopolitics' },
-  { label: 'Culture', query: 'culture' },
-  { label: 'All', query: '' },
+const TOPICS: { label: string; tag: string }[] = [
+  { label: 'For you', tag: FOR_YOU },
+  { label: 'Football', tag: 'soccer' },
+  { label: 'Crypto', tag: 'crypto' },
+  { label: 'Africa', tag: 'africa' },
+  { label: 'Nigeria', tag: 'nigeria' },
+  { label: 'Politics', tag: 'politics' },
+  { label: 'Economy', tag: 'economy' },
+  { label: 'Bitcoin', tag: 'bitcoin' },
+  { label: 'Elections', tag: 'elections' },
+  { label: 'Fed rates', tag: 'fed-rates' },
+  { label: 'AI', tag: 'ai' },
+  { label: 'Tech', tag: 'tech' },
+  { label: 'World', tag: 'geopolitics' },
+  { label: 'Culture', tag: 'pop-culture' },
+  { label: 'All', tag: '' },
 ];
 // For you's sections, in the order their first event ranks.
 const SECTION: Record<PredictionTopic, string> = {
@@ -73,11 +74,13 @@ export function PredictionsHome({ inTab = false }: { inTab?: boolean }) {
   const [query, setQuery] = useState('');
   const [topic, setTopic] = useState(TOPICS[0]);
   const [tab, setTab] = useState<'discover' | 'positions'>('discover');
-  const forYou = topic.query === FOR_YOU && !query;
+  const forYou = topic.tag === FOR_YOU && !query;
   const feed = usePredictionFeed(country, forYou);
-  // For you falls back to today's busiest markets if the ranked feed can't load.
-  const listed = forYou && !feed.error ? null : query || (topic.query === FOR_YOU ? '' : topic.query);
-  const { markets, loading, error, reload } = usePredictionMarkets(listed ?? '');
+  // For you falls back to today's busiest if the ranked feed can't load.
+  const tag = query || topic.tag === FOR_YOU ? '' : topic.tag;
+  const { markets, events, loading, error, reload } = usePredictionMarkets(query, tag, country);
+  // Whole events, drawn like For you's, when the engine sends them; else one card per market.
+  const count = events ? events.length : markets?.length;
   const [scrolled, setScrolled] = useState(false);
   const home = countryName(country);
   const { account, availability, error: accountError, reload: reloadAccount } = usePredictionAccount(displayCurrency);
@@ -91,7 +94,7 @@ export function PredictionsHome({ inTab = false }: { inTab?: boolean }) {
     } catch (e) { setClaimError(e instanceof Error ? e.message : 'Claim could not finish.'); }
     finally { setClaiming(null); }
   };
-  const heading = query ? 'Search results' : topic.query && topic.query !== FOR_YOU ? topic.label : 'Top markets';
+  const heading = query ? 'Search results' : tag ? topic.label : 'Top markets';
   const fade = colors.bgBase.length === 7 ? colors.bgBase + '00' : 'transparent';
   return (
     <Screen stickyTitle="Predictions" onRefresh={() => { reload(); feed.reload(); reloadAccount(); }}>
@@ -157,18 +160,19 @@ export function PredictionsHome({ inTab = false }: { inTab?: boolean }) {
       </> : tab === 'discover' ? <>
         <View style={styles.sectionHeading}>
           <Text variant="heading">{heading}</Text>
-          {markets?.length ? <Text variant="caption" color="textSecondary">{markets.length} open</Text> : null}
+          {count ? <Text variant="caption" color="textSecondary">{count} open</Text> : null}
         </View>
-        {loading && !markets?.length ? <ActivityIndicator color={colors.accentPink} style={styles.loading} /> : null}
+        {loading && !count ? <ActivityIndicator color={colors.accentPink} style={styles.loading} /> : null}
         {error ? <Card style={styles.gap}><Text color="danger">{error}</Text><PillButton label="Try again" onPress={reload} size="sm" /></Card> : null}
-        {!loading && !error && markets?.length === 0 ? (
+        {!loading && !error && count === 0 ? (
           <Card style={styles.empty}>
             <Icon name="search" size={22} color="accentPinkTint" />
             <Text color="textSecondary" style={styles.center}>No open markets match this yet. Try another name or topic.</Text>
           </Card>
         ) : null}
         <View style={styles.markets}>
-          {markets?.map((m) => <MarketCard key={m.marketId} market={m} wide={desktop} />)}
+          {events ? events.map((e) => <View key={e.eventId} style={desktop ? styles.half : styles.full}><EventCard event={e} /></View>)
+            : markets?.map((m) => <MarketCard key={m.marketId} market={m} wide={desktop} />)}
         </View>
       </> : <>
         <View style={styles.cash}>
