@@ -21,7 +21,7 @@ export function RecentTransactions({ stealth, refreshKey = 0 }: { stealth: boole
       <Pressable onPress={() => router.push('/transactions')} hitSlop={10} accessibilityRole="button"><Text variant="label" color="accentPinkTint">See more</Text></Pressable>
     </View>
     {data?.length ? <TransactionList rows={data.slice(0, 3)} stealth={stealth} /> : <Card>
-      <Text variant="caption" color="textSecondary">{error ? 'History couldn’t load. Try refreshing in a moment.' : data ? 'Your buys, sells and money moves will show up here.' : 'Loading your activity…'}</Text>
+      <Text variant="caption" color="textSecondary">{error ? `History couldn’t load: ${error}` : data ? 'Your buys, sells and money moves will show up here.' : 'Loading your activity…'}</Text>
       {error ? <Pressable onPress={() => void reload()} hitSlop={10}><Text variant="label" color="accentPinkTint">Try again</Text></Pressable> : null}
     </Card>}
     {data?.length && error ? <Text variant="caption" color="textSecondary">Showing your last update. Tap See more to refresh.</Text> : null}

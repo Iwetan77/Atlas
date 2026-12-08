@@ -40,7 +40,8 @@ export default function AddByBankScreen() {
   const openAddMoney = useAddMoney();
   const [naira, setNaira] = useState('');
   const [quote, setQuote] = useState<{ naira: string; quote: BankTransferQuote } | null>(null);
-  const [quoteError, setQuoteError] = useState<{ naira: string; message: string } | null>(null);
+  // `blocks`: a refusal (too small) holds the button; a slow or lost connection only says so.
+  const [quoteError, setQuoteError] = useState<{ naira: string; message: string; blocks: boolean } | null>(null);
   const [transfer, setTransfer] = useState<BankTransfer | null>(null);
   const [opening, setOpening] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -69,8 +70,7 @@ export default function AddByBankScreen() {
     const id = setTimeout(() => {
       quoteBankTransfer(getAccessToken, amount, displayCurrency).then(
         (q) => live && setQuote({ naira: amount, quote: q }),
-        // A slow or lost connection only skips the preview; the button still opens the account.
-        (e) => live && !(e instanceof EngineTimeout || e instanceof EngineUnreachable) && setQuoteError({ naira: amount, message: errorMessage(e) }),
+        (e) => live && setQuoteError({ naira: amount, message: errorMessage(e), blocks: !(e instanceof EngineTimeout || e instanceof EngineUnreachable) }),
       );
     }, 400);
     return () => {
@@ -80,6 +80,7 @@ export default function AddByBankScreen() {
   }, [ready, amount, displayCurrency, getAccessToken, transfer]);
   const preview = quote?.naira === amount ? quote.quote : null;
   const previewError = quoteError?.naira === amount ? quoteError.message : null;
+  const refused = quoteError?.naira === amount && quoteError.blocks;
 
   // Follow the account until the money is in, and count down its lock.
   useEffect(() => {
@@ -144,7 +145,7 @@ export default function AddByBankScreen() {
           {problem ? <MoneyError message={problem} /> : null}
           {/* The preview only shows the numbers: the account is priced again when it opens, so a slow
               or missing preview never holds the button back. A refusal (too small) does. */}
-          <PillButton label="Get account details" loading={opening} disabled={!ready || !!previewError || opening} onPress={open} />
+          <PillButton label="Get account details" loading={opening} disabled={!ready || refused || opening} onPress={open} />
           <Text variant="caption" color="textSecondary">
             You’ll get a one-time account for this exact amount. The rate is locked for about 20 minutes.
           </Text>
