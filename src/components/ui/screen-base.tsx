@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { goBack } from '@/components/ui/back-header';
 import { Icon } from '@/components/ui/icon';
+import { useTabBar } from '@/components/ui/tab-bar';
 import { Text } from '@/components/ui/text';
 import { colors, maxContentWidth, radii, spacing, themedStyles } from '@/theme';
 
@@ -189,11 +190,15 @@ export function Screen({ scroll = true, refreshing = false, onRefresh, stickyTit
   const [viewport, setViewport] = useState(0);
   const watching = stickyTitle !== undefined || pinned !== undefined;
   const webPull = useWebPull(Platform.OS === 'web' && scroll && !!onRefresh, refreshing, onRefresh);
-  const tracking = watching || Platform.OS === 'web';
+  // In a tab, the page runs under the floating tab bar: room below so its end clears the bar, and
+  // its scrolling shrinks the bar.
+  const tabBar = useTabBar();
+  const tracking = watching || Platform.OS === 'web' || tabBar !== null;
   // While pinned, the page keeps a screen's worth of room below the pinned spot: typing a search
   // that leaves a few results can't shorten it so much that the bar (and its keyboard) goes away.
   const room = stuck && pinnedY !== null && viewport > 0 ? { minHeight: pinnedY + viewport } : null;
-  const content = <View style={[styles.content, style, room]} {...rest}>{children}</View>;
+  const clear = tabBar ? { paddingBottom: Number(StyleSheet.flatten([styles.content, style]).paddingBottom ?? 0) + tabBar.room } : null;
+  const content = <View style={[styles.content, style, clear, room]} {...rest}>{children}</View>;
   const scroller = scroll ? (
     <ScrollView
       ref={scrollRef}
@@ -210,6 +215,7 @@ export function Screen({ scroll = true, refreshing = false, onRefresh, stickyTit
           : (e) => {
               const y = e.nativeEvent.contentOffset.y;
               webPull.scrolledTo(y);
+              tabBar?.scrolled(y);
               if (!watching) return;
               const past = y > 56;
               if (past !== scrolled) setScrolled(past);
@@ -275,7 +281,7 @@ export function Screen({ scroll = true, refreshing = false, onRefresh, stickyTit
         content
       );
   return (
-    <SafeAreaView style={styles.root} edges={EDGES}>
+    <SafeAreaView style={styles.root} edges={tabBar ? TAB_EDGES : EDGES}>
       {avoid ? <KeyboardAvoidingView style={styles.root} behavior={avoid}>{body}</KeyboardAvoidingView> : body}
     </SafeAreaView>
   );
@@ -285,6 +291,8 @@ export function Screen({ scroll = true, refreshing = false, onRefresh, stickyTit
 // indicator), so its last button is never under them; in a tab only the tab bar is down there, so
 // nothing is added. The website keeps drawing to the bottom edge.
 const EDGES = Platform.OS === 'web' ? (['top', 'left', 'right'] as const) : (['top', 'left', 'right', 'bottom'] as const);
+// A tab page runs to the bottom edge, under the floating tab bar (its room covers the indicator).
+const TAB_EDGES = ['top', 'left', 'right'] as const;
 
 // `joined`: the pinned search sits right under it, so the two read as one bar (one line, below both).
 function StickyBar({
