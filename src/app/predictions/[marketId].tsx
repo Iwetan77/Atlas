@@ -174,7 +174,7 @@ export default function PredictionDetail() {
         <Text variant="bodyStrong">How this event resolves</Text><Icon name={rules ? 'chevron-up' : 'chevron-down'} color="accentPink" />
       </Pressable>
       {rules ? <Card variant="outlined"><Text color="textSecondary">{market.description || 'Resolution rules are currently unavailable.'}</Text></Card> : null}
-      <View style={styles.risk}><Icon name="shield-outline" size={15} color="textSecondary" /><Text variant="caption" color="textSecondary" style={{ flex: 1 }}>A losing prediction can become worth nothing. Only spend what you can afford to lose.</Text></View>
+      <Text variant="caption" color="textSecondary">A losing prediction can become worth nothing. Only spend what you can afford to lose.</Text>
       <MarketComments marketId={market.marketId} />
     </>}
   </Screen>;
@@ -212,5 +212,4 @@ const styles = themedStyles(() => ({
   preview: { gap: spacing.md, backgroundColor: colors.bgTabBar },
   notice: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, borderRadius: radii.md, backgroundColor: colors.bgSurface, padding: spacing.lg },
   rules: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, paddingVertical: spacing.lg, borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
-  risk: { flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start' },
 }));
