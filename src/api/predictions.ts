@@ -12,6 +12,8 @@ export type PredictionMarket = {
   volumeUsd: string; tradeable: boolean; closed: boolean; negRisk: boolean;
   // The short name inside its event: a team, "Draw", a price ("↑ 70,000").
   label?: string | null;
+  // On the market page: its event with every option in it, likeliest first (a league's teams).
+  event?: { eventId: string; title: string; markets: PredictionMarket[] } | null;
 };
 export type PredictionTopic = 'africa' | 'football' | 'crypto' | 'economy' | 'esports' | 'us' | 'tech' | 'culture' | 'world' | 'other';
 // A whole event (a match, Bitcoin's December price) with its main markets, as For you ranks them.

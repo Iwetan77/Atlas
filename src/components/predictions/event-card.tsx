@@ -41,7 +41,7 @@ export function EventCard({ event: e, hero, overline }: { event: PredictionEvent
         </View>
       </Pressable>
       {single ? <YesNo market={single} /> : e.markets.length <= 3 ? <Match markets={e.markets} hero={hero} />
-        : <Ladder markets={e.markets} more={e.marketCount - Math.min(LADDER, e.markets.length)} />}
+        : <Ladder markets={e.markets} more={e.marketCount - Math.min(LADDER, e.markets.length)} onMore={() => open(e.markets[0])} />}
     </View>
   );
 }
@@ -89,7 +89,8 @@ function Match({ markets, hero }: { markets: PredictionMarket[]; hero?: boolean 
   );
 }
 
-function Ladder({ markets, more }: { markets: PredictionMarket[]; more: number }) {
+// `onMore`: the event's page, where every option is listed.
+function Ladder({ markets, more, onMore }: { markets: PredictionMarket[]; more: number; onMore: () => void }) {
   return (
     <View style={styles.ladder}>
       {markets.slice(0, LADDER).map((m, i) => (
@@ -101,7 +102,11 @@ function Ladder({ markets, more }: { markets: PredictionMarket[]; more: number }
           <Text variant="label" style={styles.rungValue}>{percent(String(chance(m)))}</Text>
         </Pressable>
       ))}
-      {more > 0 ? <Text variant="caption" color="textSecondary" style={styles.more}>+{more} more</Text> : null}
+      {more > 0 ? (
+        <Pressable onPress={onMore} accessibilityRole="button" hitSlop={6} style={({ pressed }) => [styles.more, pressed && styles.pressed]}>
+          <Text variant="label" color="accentPinkTint">+{more} more</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -134,5 +139,5 @@ const styles = themedStyles(() => ({
   track: { flex: 1, height: 6, borderRadius: radii.pill, backgroundColor: colors.bgBase, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: radii.pill, backgroundColor: colors.success },
   rungValue: { width: 40, textAlign: 'right' },
-  more: { textAlign: 'center', paddingBottom: spacing.sm },
+  more: { alignItems: 'center', paddingTop: spacing.xs, paddingBottom: spacing.sm },
 }));
