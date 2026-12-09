@@ -10,6 +10,7 @@ import {
   usePrivy,
 } from '@privy-io/expo';
 import { type ReactNode, useCallback, useEffect, useMemo } from 'react';
+import { EngineTimeout } from '@/api/client';
 import { AppState } from 'react-native';
 
 import { AtlasAuthContext, errorMessage } from '@/auth/context';
@@ -20,6 +21,15 @@ import { useOtpFlow } from '@/auth/otp';
 import type { AtlasAuth } from '@/auth/types';
 import { privy } from '@/config';
 import { privyEvmChains } from '@/signing/chains';
+
+// Privy's token, given up on after 12s: a refresh stuck on a bad connection otherwise held every
+// screen waiting for it. Defined once, so request hooks don't restart on redraws.
+const TOKEN_WAIT_MS = 12_000;
+function accessToken(): Promise<string | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new EngineTimeout()), TOKEN_WAIT_MS); });
+  return Promise.race([getAccessToken(), late]).finally(() => clearTimeout(timer));
+}
 
 export function AtlasAuthProvider({ children }: { children: ReactNode }) {
   return (
@@ -112,9 +122,9 @@ function AuthBridge({ children }: { children: ReactNode }) {
         markSigningOut();
         await logout();
       },
-      // The SDK export is stable. A fresh wrapper here restarts every request hook when
+      // Stable (defined once). A fresh wrapper here would restart every request hook when
       // wallet connection or OAuth state redraws this bridge.
-      getAccessToken,
+      getAccessToken: accessToken,
     };
   }, [user, isReady, privyError, solanaAddress, baseAddress, walletError, emailLogin, oauth, logout]);
 
