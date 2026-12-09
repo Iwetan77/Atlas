@@ -48,30 +48,45 @@ export async function predictionGeo(): Promise<boolean> {
 }
 
 // A search (`query`), a topic (Polymarket's tag, ranked for `country`), or neither: today's busiest.
+// Each answer belongs to its own request: switching topics shows a spinner, never the last topic's
+// list. Topics loaded this run show at once when picked again, and refresh after a minute.
+type Listing = { markets: PredictionMarket[]; events: PredictionEvent[] | null };
+const listings = new Map<string, { at: number; value: Listing }>();
+const LISTING_FRESH_MS = 60_000;
 export function usePredictionMarkets(query: string, topic = '', country: string | null = null) {
   const { authenticated, getAccessToken } = useAtlasAuth();
-  const [markets, setMarkets] = useState<PredictionMarket[] | null>(null);
-  // The same results as whole events, like For you's (older engines send none).
-  const [events, setEvents] = useState<PredictionEvent[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+  const path = '/v1/predictions/markets?q=' + encodeURIComponent(query.trim()) + '&topic=' + encodeURIComponent(topic)
+    + (country ? '&country=' + encodeURIComponent(country) : '');
+  const [answer, setAnswer] = useState<{ path: string; value: Listing } | null>(null);
+  const [failed, setFailed] = useState<{ path: string; message: string } | null>(null);
+  const [fetching, setFetching] = useState<string | null>(null);
   const [refresh, setRefresh] = useState(0);
+  const value = answer?.path === path ? answer.value : listings.get(path)?.value ?? null;
+  const error = failed?.path === path && !value ? failed.message : null;
   useEffect(() => {
     if (!authenticated) return;
+    const kept = listings.get(path);
+    if (kept && refresh === 0 && Date.now() - kept.at < LISTING_FRESH_MS) return;
     let active = true;
     const timer = setTimeout(async () => {
-      setLoading(true);
+      setFetching(path);
       try {
-        const data = await engineGet<{ markets: PredictionMarket[]; events?: PredictionEvent[] }>(
-          '/v1/predictions/markets?q=' + encodeURIComponent(query.trim()) + '&topic=' + encodeURIComponent(topic)
-            + (country ? '&country=' + encodeURIComponent(country) : ''), await getAccessToken(), { timeoutMs: 20_000 });
-        if (active) { setMarkets(data.markets); setEvents(data.events ?? null); setError(null); }
-      } catch (e) { if (active) setError(e instanceof Error ? e.message : 'Markets could not load.'); }
-      finally { if (active) setLoading(false); }
+        const data = await engineGet<{ markets: PredictionMarket[]; events?: PredictionEvent[] }>(path, await getAccessToken(), { timeoutMs: 20_000 });
+        const fresh = { markets: data.markets, events: data.events ?? null };
+        listings.set(path, { at: Date.now(), value: fresh });
+        if (active) { setAnswer({ path, value: fresh }); setFailed(null); }
+      } catch (e) { if (active) setFailed({ path, message: e instanceof Error ? e.message : 'Markets could not load.' }); }
+      finally { if (active) setFetching(null); }
     }, query ? 350 : 0);
     return () => { active = false; clearTimeout(timer); };
-  }, [authenticated, getAccessToken, query, topic, country, refresh]);
-  return { markets, events, error, loading, reload: () => setRefresh((v) => v + 1) };
+  }, [authenticated, getAccessToken, path, query, refresh]);
+  return {
+    markets: value?.markets ?? null,
+    events: value?.events ?? null,
+    error,
+    loading: fetching === path || (!value && !error),
+    reload: () => setRefresh((v) => v + 1),
+  };
 }
 // For you: open events ranked for the user's country (football and home politics first in Lagos).
 // The last feed is kept on the device, so For you shows at once and refreshes underneath; an error
