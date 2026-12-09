@@ -39,6 +39,8 @@ export default function PredictionDetail() {
   const shortfall = useTradingShortfall(Number(amount) || 0);
   const [shares, setShares] = useState('');
   const [rules, setRules] = useState(false);
+  // An event's options past the first few show on request.
+  const [allOptions, setAllOptions] = useState(false);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState('');
   const [result, setResult] = useState<string | null>(null);
@@ -87,6 +89,37 @@ export default function PredictionDetail() {
         </View>
       </View>
       <ProbabilityChart marketId={market.marketId} />
+      {/* Every option in the event (a league's teams, a price's ladder): picking one opens it here. */}
+      {market.event && market.event.markets.length > 1 ? <>
+        <Text variant="label" color="textSecondary">{market.event.title}</Text>
+        <View style={styles.options}>
+          {(allOptions ? market.event.markets : market.event.markets.slice(0, OPTIONS)).map((m, i) => {
+            const on = m.marketId === market.marketId;
+            const p = Number(m.outcomes[0]?.probability ?? 0);
+            return (
+              <Pressable key={m.marketId} disabled={busy} accessibilityRole="button" accessibilityState={{ selected: on }}
+                onPress={() => {
+                  if (on) return;
+                  const event = market.event;
+                  setMarket({ ...m, event });
+                  setOutcome(m.outcomes[0]?.tokenId ?? '');
+                  clear(); setResult(null); setAmount(''); setShares('');
+                  router.setParams({ marketId: m.marketId, tokenId: m.outcomes[0]?.tokenId });
+                }}
+                style={({ pressed }) => [styles.option, i > 0 && styles.optionLine, on && styles.optionOn, pressed && { opacity: 0.8 }]}>
+                <Text variant={on ? 'bodyStrong' : 'label'} numberOfLines={1} style={styles.optionLabel}>{m.label ?? m.question}</Text>
+                <View style={styles.optionTrack}><View style={[styles.optionFill, on && styles.optionFillOn, { width: `${Math.max(2, p * 100)}%` }]} /></View>
+                <Text variant="label" color={on ? 'accentPinkTint' : 'textPrimary'} style={styles.optionValue}>{percent(String(p))}</Text>
+              </Pressable>
+            );
+          })}
+          {market.event.markets.length > OPTIONS ? (
+            <Pressable onPress={() => setAllOptions((v) => !v)} accessibilityRole="button" style={styles.optionMore}>
+              <Text variant="label" color="accentPinkTint">{allOptions ? 'Show fewer' : `See all ${market.event.markets.length}`}</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      </> : null}
       <Text variant="label" color="textSecondary">Pick your outcome</Text>
       <View style={styles.choices}>{market.outcomes.map((o, i) => {
         const on = outcome === o.tokenId;
@@ -146,7 +179,18 @@ export default function PredictionDetail() {
     </>}
   </Screen>;
 }
+const OPTIONS = 6;
 const styles = themedStyles(() => ({
+  options: { borderRadius: radii.lg, backgroundColor: colors.bgSurface, paddingHorizontal: spacing.md },
+  option: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md, paddingHorizontal: spacing.sm, marginHorizontal: -spacing.sm, borderRadius: radii.md },
+  optionLine: { borderTopWidth: 1, borderTopColor: colors.bgBase },
+  optionOn: { backgroundColor: colors.accentPinkMuted, borderTopColor: 'transparent' },
+  optionFillOn: { backgroundColor: colors.accentPink },
+  optionLabel: { width: 130 },
+  optionTrack: { flex: 1, height: 6, borderRadius: radii.pill, backgroundColor: colors.bgBase, overflow: 'hidden' },
+  optionFill: { height: '100%', borderRadius: radii.pill, backgroundColor: colors.success },
+  optionValue: { width: 44, textAlign: 'right' },
+  optionMore: { alignItems: 'center', paddingVertical: spacing.md },
   marketHeading: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.lg, padding: spacing.lg, borderRadius: radii.lg, backgroundColor: colors.bgSurface },
   headingText: { flex: 1, gap: spacing.sm },
   metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
