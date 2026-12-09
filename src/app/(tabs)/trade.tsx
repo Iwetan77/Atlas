@@ -91,12 +91,6 @@ export default function TradeScreen() {
         </Card>
       ) : assets && assets.length > 0 ? (
         <View style={styles.results}>
-          {query.trim() && incomplete ? (
-            <Pressable onPress={reload} accessibilityRole="button" style={styles.retry}>
-              <Text variant="caption" color="textSecondary">{"Some results couldn't load."}</Text>
-              <Text variant="label" color="accentPinkTint">Try again</Text>
-            </Pressable>
-          ) : null}
           <Card style={styles.list}>
             {assets.map((a, i) => (
               <AssetRow key={a.assetId} asset={a} divider={i > 0} />

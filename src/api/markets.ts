@@ -65,11 +65,11 @@ export function useAssets(category: AssetCategory, query: string) {
     try {
       const token = await getAccessToken();
       if (stale()) return;
-      const read = (part?: 'listed' | 'other') => {
+      const read = (part?: 'listed' | 'other', fresh = refresh) => {
         const path = url(part);
         return assetReads.read(JSON.stringify([userId, path]),
           () => engineGet<AssetsResponse>(path, token, { timeoutMs: search ? SEARCH_TIMEOUT_MS : LIST_TIMEOUT_MS }),
-          refresh);
+          fresh);
       };
       if (!search) {
         const res = await read();
@@ -97,12 +97,15 @@ export function useAssets(category: AssetCategory, query: string) {
       setLoading(false);
       let rest = await pending;
       if (stale()) return;
-      // One retry when the other chains came back empty-handed, before calling it a failed search.
-      if (rest instanceof Error || (rest.assets.length === 0 && rest.searchComplete === false && listed.length === 0)) {
-        await new Promise((resolve) => setTimeout(resolve, 750));
+      // A chain that was slow to answer is asked again quietly (twice at most), so a search
+      // fills in on its own instead of asking you to try again.
+      for (const wait of [750, 2000]) {
+        if (!(rest instanceof Error) && rest.searchComplete !== false) break;
+        await new Promise((resolve) => setTimeout(resolve, wait));
         if (stale()) return;
-        rest = await other();
+        const again = await read('other', true).catch((e: unknown) => e as Error);
         if (stale()) return;
+        if (!(again instanceof Error) || rest instanceof Error) rest = again;
       }
       const found = rest instanceof Error ? [] : rest.assets.filter((a) => !listed.some((l) => l.assetId === a.assetId));
       const all = [...listed, ...found];
