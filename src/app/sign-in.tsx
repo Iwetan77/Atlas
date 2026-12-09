@@ -65,7 +65,6 @@ export default function SignInScreen() {
         />
         {googleError ? <Text color="danger">{googleError}</Text> : null}
         <View style={styles.note}>
-          <Icon name="shield-checkmark-outline" size={14} color="textSecondary" />
           <Text variant="caption" color="textSecondary">
             No seed phrase. Your wallet is set up for you.
           </Text>
