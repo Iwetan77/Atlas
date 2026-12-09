@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import {
-  executePrediction, predictionQuote, usePredictionAccount, usePredictionFeed, usePredictionMarkets,
+  executePrediction, predictionQuote, usePredictionAccount, usePredictionFeed, usePredictionMarkets, usePrefetchTopics,
   type PredictionEvent, type PredictionPosition, type PredictionTopic,
 } from '@/api/predictions';
 import { useRunIntent } from '@/api/intents';
@@ -48,6 +48,7 @@ const TOPICS: { label: string; tag: string }[] = [
   { label: 'Culture', tag: 'pop-culture' },
   { label: 'All', tag: '' },
 ];
+const TOPIC_TAGS = TOPICS.map((t) => t.tag).filter((t) => t && t !== FOR_YOU);
 // For you's sections, in the order their first event ranks.
 const SECTION: Record<PredictionTopic, string> = {
   africa: 'Around Africa', football: 'Football', crypto: 'Crypto', economy: 'Economy', esports: 'Esports',
@@ -79,6 +80,7 @@ export function PredictionsHome({ inTab = false }: { inTab?: boolean }) {
   // For you falls back to today's busiest if the ranked feed can't load.
   const tag = query || topic.tag === FOR_YOU ? '' : topic.tag;
   const { markets, events, loading, error, reload } = usePredictionMarkets(query, tag, country);
+  usePrefetchTopics(TOPIC_TAGS, country);
   // Whole events, drawn like For you's, when the engine sends them; else one card per market.
   const count = events ? events.length : markets?.length;
   const [scrolled, setScrolled] = useState(false);
