@@ -1,6 +1,6 @@
 import { useState, useSyncExternalStore } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
-import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, G, Line, Path, Text as SvgText } from 'react-native-svg';
 
 import { usePredictionChart, type PredictionChartRange } from '@/api/predictions';
 import { Text } from '@/components/ui/text';
@@ -55,6 +55,14 @@ export function ProbabilityChart({ marketId }: { marketId: string }) {
         </>
         {series.map((s, i) => <Path key={s.tokenId} d={s.points.map(([t, p], j) => (j ? 'L' : 'M') + x(t).toFixed(1) + ',' + y(p).toFixed(1)).join(' ')}
           stroke={strokes[i]} strokeWidth={2.2} strokeLinejoin="round" fill="none" />)}
+        {/* Where each line ends now: a dot with a soft ring, hidden while a time is picked. */}
+        {selected === null ? series.map((s, i) => {
+          const last = s.points.at(-1);
+          return last ? <G key={s.tokenId}>
+            <Circle cx={x(last[0])} cy={y(last[1])} r={8} fill={strokes[i]} opacity={0.25} />
+            <Circle cx={x(last[0])} cy={y(last[1])} r={4.5} fill={strokes[i]} stroke={colors.bgSurface} strokeWidth={1.5} />
+          </G> : null;
+        }) : null}
         {selected !== null ? <Line x1={selected} x2={selected} y1={TOP} y2={HEIGHT - BOTTOM} stroke={colors.textSecondary} strokeDasharray="3,4" /> : null}
         {selected !== null ? series.map((s, i) => {
           const point = nearest(s.points);
