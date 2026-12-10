@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { Appearance, Platform } from 'react-native';
 
 import { useAtlasAuth } from '@/auth/context';
+import { useReportCountry } from '@/settings/report-country';
 import { markWelcomeShown, rememberSignedIn, startedWithSession, takeSigningOut } from '@/auth/device-session';
 import { AtlasAuthProvider } from '@/auth/provider';
 import { OpeningAnimation, opensWithAnimation } from '@/components/opening-animation';
@@ -133,6 +134,7 @@ const BLIP_MS = 3_000;
 
 function RootStack() {
   const { ready, authenticated, initError } = useAtlasAuth();
+  useReportCountry();
   const pathname = usePathname();
   // Once started, the navigator stays mounted and sign-in only changes while Privy is settled. A
   // passing blip that tore it down or flipped the guard would land the user back on the welcome

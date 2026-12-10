@@ -34,7 +34,8 @@ type SettingsContextValue = Settings & {
 
 const SettingsContext = createContext<SettingsContextValue | null>(null);
 
-// Device-local display preferences. Nothing here affects funds, so it doesn't go to the engine.
+// Device-local display preferences. Nothing here affects funds; only the country is also sent to
+// the engine (report-country.ts), so HQ can see where people use Atlas.
 export function SettingsProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState<Settings>(DEFAULTS);
 
