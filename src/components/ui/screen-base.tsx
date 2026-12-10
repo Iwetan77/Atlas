@@ -259,7 +259,9 @@ export function Screen({ scroll = true, refreshing = false, onRefresh, stickyTit
         <View style={styles.root}>
           {scroller}
           {pinned && stuck ? (
-            <View style={[styles.pinnedBar, { top }]}>
+            // Its background runs up to the screen's top, under the title bar: while that bar fades
+            // in (or the phone holds its animation mid-flick) the list can't show through above.
+            <View style={[styles.pinnedBar, { paddingTop: top }]}>
               <View
                 style={[
                   styles.pinnedInner,
@@ -348,6 +350,7 @@ const styles = themedStyles(() => ({
   // under it.
   pinnedBar: {
     position: 'absolute',
+    top: 0,
     left: 0,
     right: 0,
     backgroundColor: colors.bgBase,
