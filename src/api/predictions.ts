@@ -56,6 +56,8 @@ const listingFailures = new Map<string, string>();
 const listingsLoading = new Map<string, { at: number; run: Promise<void> }>();
 // A request older than this isn't joined; a fresh one starts (it should have answered by now).
 const LISTING_STUCK_MS = 25_000;
+// The whole load, sign-in token included, gives up after this, so a spinner always ends.
+const LISTING_DEADLINE_MS = 30_000;
 const LISTING_FRESH_MS = 60_000;
 const listingPath = (query: string, topic: string, country: string | null) =>
   '/v1/predictions/markets?q=' + encodeURIComponent(query.trim()) + '&topic=' + encodeURIComponent(topic)
@@ -66,9 +68,18 @@ function loadListing(path: string, token: () => Promise<string | null>, force = 
   const running = listingsLoading.get(path);
   if (running && !force && Date.now() - running.at < LISTING_STUCK_MS) return running.run;
   const entry = { at: Date.now() } as { at: number; run: Promise<void> };
+  // A new try isn't shown as the last one's error while it runs.
+  listingFailures.delete(path);
   entry.run = (async () => {
     try {
-      const data = await engineGet<{ markets: PredictionMarket[]; events?: PredictionEvent[] }>(path, await token(), { timeoutMs: 20_000 });
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const deadline = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('Markets are taking too long. Try again.')), LISTING_DEADLINE_MS);
+      });
+      const data = await Promise.race([
+        (async () => engineGet<{ markets: PredictionMarket[]; events?: PredictionEvent[] }>(path, await token(), { timeoutMs: 20_000, retries: 1 }))(),
+        deadline,
+      ]).finally(() => clearTimeout(timer));
       listings.set(path, { at: Date.now(), value: { markets: data.markets, events: data.events ?? null } });
       listingFailures.delete(path);
     } catch (e) {
@@ -87,8 +98,12 @@ export function usePredictionMarkets(query: string, topic = '', country: string 
   useEffect(() => {
     if (!authenticated) return;
     let active = true;
+    // A list that failed the first time (Polymarket's football list is large and slow when nobody
+    // asked for it lately) is asked once more by itself before the error shows.
     const timer = setTimeout(() => {
-      void loadListing(path, () => token.current()).finally(() => { if (active) redraw(); });
+      void loadListing(path, () => token.current())
+        .then(() => (active && !listings.has(path) ? loadListing(path, () => token.current(), true) : undefined))
+        .finally(() => { if (active) redraw(); });
     }, query ? 350 : 0);
     return () => { active = false; clearTimeout(timer); };
   }, [authenticated, path, query]);

@@ -97,6 +97,10 @@ export function PredictionsHome({ inTab = false }: { inTab?: boolean }) {
     finally { setClaiming(null); }
   };
   const heading = query ? 'Search results' : tag ? topic.label : 'Top markets';
+  // The note and history link wait until there is something on the screen above them.
+  const busy = tab === 'discover'
+    ? (forYou && !feed.error ? feed.loading && !feed.events?.length : loading && !count && !error)
+    : !account;
   const fade = colors.bgBase.length === 7 ? colors.bgBase + '00' : 'transparent';
   return (
     <Screen stickyTitle="Predictions" onRefresh={() => { reload(); feed.reload(); reloadAccount(); }}>
@@ -230,7 +234,7 @@ export function PredictionsHome({ inTab = false }: { inTab?: boolean }) {
         })}
       </>}
 
-      <View style={styles.footer}>
+      {busy ? null : <View style={styles.footer}>
         <View style={styles.risk}>
           <Text variant="caption" color="textSecondary" style={styles.flex}>
             A winning share pays out; a losing one can become worth nothing. Prices show the market&apos;s view, not a promise.
@@ -240,7 +244,7 @@ export function PredictionsHome({ inTab = false }: { inTab?: boolean }) {
           <Icon name="time-outline" color="accentPinkTint" size={16} />
           <Text variant="label" color="accentPinkTint">Your transaction history</Text>
         </Pressable>
-      </View>
+      </View>}
     </Screen>
   );
 }
