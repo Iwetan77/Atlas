@@ -1,0 +1,211 @@
+/* Hallmark · custom (Atlas's own system) · genre editorial · job: sign up · signature: a dotted globe with money arcing between cities on every continent, behind the real app */
+/* critique: one big claim, the world it reaches, and the real app on every screen; flags carry the currency story */
+
+:root {
+  --l-bg: #292C33;
+  --l-band: #202228;
+  --l-panel: #363846;
+  --l-panel-2: #444557;
+  --l-line: #474A5C;
+  --l-text: #FFFFFF;
+  --l-muted: #B4B6C4;
+  --l-faint: #8C8FA1;
+  --l-pink: #FF2E7E;
+  --l-pink-soft: #FF8AB5;
+  --l-pink-wash: rgb(255 46 126 / 0.14);
+  --l-blue: #338CED;
+  --l-blue-soft: #B9C6F7;
+  --l-blue-wash: rgb(51 140 237 / 0.14);
+  --l-on-pink: #FFFFFF;
+  --l-shadow: rgb(0 0 0 / 0.4);
+  --l-frame: #15161B;
+  --l-mask: #000000;
+  --globe-land: #B9C6F7;
+  --globe-pink: #FF2E7E;
+  --globe-blue: #338CED;
+  --globe-rim: #3D4157;
+  --globe-sea: #2C2F37;
+  --l-display: SpaceGrotesk_700Bold, 'Space Grotesk', system-ui, sans-serif;
+  --l-body: Inter_400Regular, Inter, system-ui, sans-serif;
+  --l-strong: Inter_600SemiBold, Inter, system-ui, sans-serif;
+  --l-max: 1200px;
+  --l-gutter: clamp(20px, 4vw, 40px);
+  --l-radius: 24px;
+}
+
+.landing {
+  height: 100%;
+  overflow-y: auto;
+  overflow-x: clip;
+  background: var(--l-bg);
+  color: var(--l-text);
+  font-family: var(--l-body);
+  font-size: 16px;
+  line-height: 1.55;
+  scroll-behavior: smooth;
+}
+.landing * { box-sizing: border-box; }
+.landing a { color: inherit; text-decoration: none; }
+.landing h1, .landing h2 { font-family: var(--l-display); font-weight: 700; margin: 0; overflow-wrap: break-word; min-width: 0; color: var(--l-text); }
+.landing h2 { font-size: clamp(34px, 4.4vw, 60px); line-height: 1.02; letter-spacing: -0.035em; }
+.landing p { margin: 0; }
+.landing img { display: block; max-width: 100%; }
+
+/* Nav */
+.l-nav { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 32px; max-width: calc(var(--l-max) + 2 * var(--l-gutter)); margin: 0 auto; padding: 18px var(--l-gutter); background: color-mix(in srgb, var(--l-bg) 86%, transparent); backdrop-filter: blur(14px); }
+.l-brand .atlas-wordmark { font-size: 28px; }
+.l-links { display: flex; gap: 28px; margin-left: auto; font-size: 15px; color: var(--l-muted); }
+.l-links a { transition: color 150ms ease; }
+.l-links a:hover { color: var(--l-text); }
+
+/* Buttons: one primary (pink), one secondary (line), one quiet. */
+.l-btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; padding: 0 26px; border-radius: 999px; border: 1px solid transparent; font-family: var(--l-strong); font-size: 16px; cursor: pointer; transition: background-color 160ms ease, border-color 160ms ease, transform 120ms ease, opacity 160ms ease; }
+.l-btn:hover:not(:disabled) { transform: translateY(-1px); }
+.l-btn:active:not(:disabled) { transform: scale(0.97); }
+.l-btn:disabled { opacity: 0.55; cursor: default; }
+.l-btn-pink { background: var(--l-pink); color: var(--l-on-pink); }
+.l-btn-pink:hover:not(:disabled) { background: var(--l-pink-soft); }
+.l-btn-line { background: transparent; color: var(--l-text); border-color: var(--l-line); }
+.l-btn-line:hover { border-color: var(--l-muted); }
+.l-btn-quiet { min-height: 44px; padding: 0 18px; font-size: 14px; background: var(--l-panel); color: var(--l-text); }
+.l-btn-quiet:hover { background: var(--l-panel-2); }
+.landing a:focus-visible, .landing button:focus-visible, .landing summary:focus-visible { outline: 2px solid var(--l-pink); outline-offset: 3px; }
+
+/* Hero: the claim on the left; the globe with the real app in front of it on the right. */
+.l-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); align-items: center; gap: 32px; max-width: calc(var(--l-max) + 2 * var(--l-gutter)); min-height: min(820px, calc(100svh - 80px)); margin: 0 auto; padding: 8px var(--l-gutter) 48px; }
+.l-hero h1 { font-size: clamp(52px, 6.6vw, 96px); line-height: 0.97; letter-spacing: -0.045em; }
+.landing .l-lede { margin-top: 26px; max-width: 460px; font-size: clamp(18px, 1.5vw, 21px); line-height: 1.5; color: var(--l-muted); }
+.l-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 36px; }
+.landing .l-note { margin-top: 20px; font-size: 14px; color: var(--l-faint); }
+.landing .l-error { margin-top: 14px; font-size: 14px; color: var(--l-pink-soft); }
+.l-hero-art { position: relative; aspect-ratio: 1; width: 100%; max-width: 640px; justify-self: end; margin-right: 6%; }
+.l-hero-art::before { content: ''; position: absolute; inset: 6%; border-radius: 50%; background: radial-gradient(circle at 30% 30%, var(--l-pink-wash), transparent 60%), radial-gradient(circle at 75% 75%, var(--l-blue-wash), transparent 55%); filter: blur(40px); }
+.l-globe { position: relative; display: block; width: 100%; height: 100%; }
+
+/* A phone holding a real Atlas screen. */
+.l-phone { position: relative; width: 300px; aspect-ratio: 390 / 810; padding: 10px; border-radius: 46px; background: var(--l-frame); border: 1px solid var(--l-line); box-shadow: 0 40px 80px var(--l-shadow), 0 0 0 6px color-mix(in srgb, var(--l-panel) 60%, transparent); }
+.l-phone img { width: 100%; height: 100%; object-fit: cover; object-position: top; border-radius: 36px; }
+.l-hero-phone { position: absolute; z-index: 1; left: 78%; top: 52%; width: 40%; transform: translate(-50%, -50%); }
+
+.l-chip { position: absolute; z-index: 2; display: flex; align-items: center; gap: 12px; padding: 12px 18px 12px 12px; border-radius: 18px; background: color-mix(in srgb, var(--l-panel) 92%, transparent); border: 1px solid var(--l-line); box-shadow: 0 18px 40px var(--l-shadow); backdrop-filter: blur(10px); }
+.l-chip strong { display: block; font-family: var(--l-strong); font-weight: 600; font-size: 15px; line-height: 1.25; }
+.l-chip small { display: block; font-size: 13px; color: var(--l-muted); }
+.l-chip-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; }
+.l-chip-icon.is-pink { background: var(--l-pink-wash); }
+.l-chip-icon.is-blue { background: var(--l-blue-wash); }
+.l-chip-a { top: 14%; left: 2%; animation: l-float 7s ease-in-out infinite; }
+.l-chip-b { bottom: 16%; left: 12%; animation: l-float 8s ease-in-out 1.2s infinite; }
+@keyframes l-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+
+/* The hero enters once. */
+.l-enter { animation: l-rise 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.l-hero-phone.l-enter { animation-name: l-rise-phone; animation-delay: 150ms; }
+@keyframes l-rise { from { opacity: 0; transform: translateY(16px); } }
+@keyframes l-rise-phone { from { opacity: 0; transform: translate(-50%, -44%); } }
+
+/* Predictions: copy and a phone, on a band lit from behind. */
+.l-split { max-width: calc(var(--l-max) + 2 * var(--l-gutter)); margin: 0 auto; padding: clamp(72px, 9vw, 120px) var(--l-gutter); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; align-items: center; }
+.l-split-copy > p { margin-top: 22px; max-width: 460px; font-size: 18px; color: var(--l-muted); }
+.l-ticks { list-style: none; margin: 32px 0 0; padding: 0; display: grid; gap: 14px; font-size: 17px; }
+.l-ticks li { display: flex; align-items: center; gap: 12px; }
+.l-split-art { position: relative; display: grid; place-items: center; padding: 48px 0; border-radius: 40px; background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--l-pink) 28%, transparent), transparent 62%), var(--l-band); border: 1px solid var(--l-line); overflow: hidden; }
+.l-split-art .l-phone { width: min(300px, 70%); }
+
+/* Currencies: a dark band, flags sliding past in two rows. */
+.l-band { background: var(--l-band); padding: clamp(72px, 9vw, 120px) 0; overflow: hidden; }
+.l-band-head { max-width: calc(var(--l-max) + 2 * var(--l-gutter)); margin: 0 auto 56px; padding: 0 var(--l-gutter); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr); gap: 40px; align-items: end; }
+.l-band-head p { color: var(--l-muted); font-size: 18px; }
+.l-rows { display: grid; gap: 16px; }
+.l-row { overflow: hidden; mask-image: linear-gradient(90deg, transparent, var(--l-mask) 8%, var(--l-mask) 92%, transparent); }
+.l-track { display: flex; gap: 16px; width: max-content; animation: l-slide 60s linear infinite; }
+.l-row.is-back .l-track { animation-duration: 70s; animation-direction: reverse; }
+.l-rows:hover .l-track { animation-play-state: paused; }
+@keyframes l-slide { to { transform: translateX(-50%); } }
+.l-cur { display: flex; align-items: center; gap: 14px; padding: 14px 24px 14px 14px; border-radius: 999px; background: var(--l-panel); border: 1px solid var(--l-line); white-space: nowrap; }
+.l-cur img { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; }
+.l-cur strong { display: block; font-family: var(--l-strong); font-weight: 600; font-size: 17px; line-height: 1.2; }
+.l-cur small { display: block; font-size: 13px; color: var(--l-faint); }
+.l-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: 0; padding: 0; }
+
+/* Sections */
+.l-section { max-width: calc(var(--l-max) + 2 * var(--l-gutter)); margin: 0 auto; padding: clamp(72px, 9vw, 120px) var(--l-gutter); }
+.l-safe, .l-faq { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 48px; align-items: start; }
+.l-faq { padding-top: 0; }
+.l-facts { margin: 0; display: grid; }
+.l-facts > div { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 24px; padding: 28px 0; border-top: 1px solid var(--l-line); }
+.l-facts > div:last-child { border-bottom: 1px solid var(--l-line); }
+.l-facts dt { font-family: var(--l-display); font-weight: 700; font-size: 22px; }
+.l-facts dd { margin: 0; color: var(--l-muted); }
+.l-qs details { border-top: 1px solid var(--l-line); }
+.l-qs details:last-child { border-bottom: 1px solid var(--l-line); }
+.l-qs summary { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 72px; padding: 20px 0; cursor: pointer; list-style: none; font-family: var(--l-strong); font-size: 18px; transition: color 150ms ease; }
+.l-qs summary:hover { color: var(--l-pink-soft); }
+.l-qs summary::-webkit-details-marker { display: none; }
+.l-qs summary > :last-child { transition: transform 200ms ease; flex: none; }
+.l-qs details[open] summary > :last-child { transform: rotate(45deg); }
+.l-qs details p { padding: 0 48px 24px 0; color: var(--l-muted); }
+
+/* The end: one card, the globe half out of it. */
+.l-end { position: relative; max-width: var(--l-max); margin: 0 auto clamp(56px, 8vw, 96px); width: calc(100% - 2 * var(--l-gutter)); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; border-radius: 40px; background: radial-gradient(circle at 85% 50%, var(--l-pink-wash), transparent 55%), var(--l-panel); overflow: hidden; }
+.l-end-copy { padding: clamp(40px, 6vw, 72px); display: grid; gap: 18px; justify-items: start; }
+.l-end-copy h2 { font-size: clamp(40px, 5vw, 68px); }
+.l-end-copy p { color: var(--l-muted); font-size: 18px; margin-bottom: 8px; }
+.l-end-art { align-self: stretch; position: relative; min-height: 360px; }
+.l-end-globe { position: absolute; width: 130%; aspect-ratio: 1; height: auto; left: 0; top: 50%; transform: translateY(-50%); }
+
+/* Footer: a line of links over the name set huge. */
+.l-foot { max-width: calc(var(--l-max) + 2 * var(--l-gutter)); margin: 0 auto; padding: 32px var(--l-gutter) 0; overflow: hidden; }
+.l-foot-row { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding-bottom: 24px; border-bottom: 1px solid var(--l-line); color: var(--l-faint); font-size: 15px; }
+.l-foot-row nav { display: flex; gap: 28px; }
+.l-foot-row a { color: var(--l-muted); display: inline-flex; align-items: center; min-height: 44px; transition: color 150ms ease; }
+.l-foot-row a:hover { color: var(--l-text); }
+.l-foot-mark { font-family: var(--l-display); font-weight: 700; font-size: clamp(96px, 27vw, 360px); line-height: 0.8; letter-spacing: -0.06em; color: var(--l-panel); margin: 24px 0 -0.08em; text-align: center; user-select: none; }
+.l-foot-mark span { color: var(--l-pink); }
+
+/* Tablets and phones */
+@media (max-width: 960px) {
+  .l-hero { grid-template-columns: minmax(0, 1fr); min-height: 0; padding-top: 16px; gap: 24px; }
+  .l-hero-art { justify-self: center; max-width: 560px; }
+  .l-split, .l-safe, .l-faq, .l-band-head, .l-end { grid-template-columns: minmax(0, 1fr); }
+  .l-end-art { min-height: 300px; }
+  .l-end-globe { width: 100%; left: 0; top: 0; transform: none; }
+}
+@media (max-width: 640px) {
+  .l-links { display: none; }
+  .l-nav { padding-top: 12px; padding-bottom: 12px; }
+  .l-nav .l-btn-quiet { margin-left: auto; }
+  .l-hero { gap: 8px; padding-bottom: 24px; }
+  .l-hero h1 { font-size: clamp(40px, 12vw, 52px); line-height: 1; }
+  .landing .l-lede { margin-top: 18px; font-size: 17px; }
+  .l-actions { margin-top: 26px; gap: 10px; }
+  .l-actions .l-btn { width: 100%; min-height: 50px; font-size: 15px; }
+  .landing .l-note { margin-top: 14px; font-size: 13px; }
+  /* The globe on top, the phone rising out of its lower half, as on a phone the app is the picture. */
+  .l-hero-art { aspect-ratio: auto; margin: 12px 0 0; max-width: none; justify-self: stretch; }
+  .l-globe { width: 100%; height: auto; aspect-ratio: 1; }
+  .l-hero-phone { position: relative; left: auto; top: auto; width: 66%; margin: -58% auto 0; transform: none; }
+  .l-hero-phone.l-enter { animation-name: l-rise; }
+  .l-chip-a { top: 6%; left: 0; }
+  .l-chip-b { top: auto; bottom: 18%; left: auto; right: 0; }
+  .l-phone { border-radius: 36px; padding: 8px; }
+  .l-phone img { border-radius: 28px; }
+  .l-chip { padding: 9px 12px 9px 9px; gap: 9px; border-radius: 14px; }
+  .l-chip strong { font-size: 13px; }
+  .l-chip small { font-size: 12px; }
+  .l-chip-icon { width: 30px; height: 30px; border-radius: 10px; }
+  .l-split-art { padding: 32px 0; border-radius: 28px; }
+  .l-facts > div { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .l-cur { padding: 10px 18px 10px 10px; gap: 10px; }
+  .l-cur img { width: 32px; height: 32px; }
+  .l-cur strong { font-size: 15px; }
+  .l-end { border-radius: 28px; }
+  .l-foot-row { flex-direction: column; align-items: flex-start; gap: 4px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing { scroll-behavior: auto; }
+  .l-chip, .l-enter, .l-hero-phone.l-enter { animation: none; }
+  .l-track { animation: none; flex-wrap: wrap; width: auto; padding: 0 var(--l-gutter); }
+  .l-row { mask-image: none; }
+  .l-btn, .l-btn:hover, .l-btn:active { transform: none; }
+}
