@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 
 import { useAtlasAuth } from '@/auth/context';
 import { Icon, type IconName } from '@/components/ui/icon';
@@ -25,7 +25,8 @@ const ORBITS = [120, 190, 260];
 export default function SignInScreen() {
   const { loginWithGoogle, googleLoading, googleError, ready } = useAtlasAuth();
   const desktop = useDesktop();
-  if (desktop) return <DesktopWelcome />;
+  // The website shows its landing page at every size; the apps keep this sign-in screen.
+  if (desktop || Platform.OS === 'web') return <DesktopWelcome />;
 
   return (
     <Screen style={styles.screen}>
