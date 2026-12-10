@@ -34,6 +34,9 @@ type Options = { auth?: boolean; timeoutMs?: number; retries?: number; pinAuthor
 export const SAFE_TO_REPLAY: Options = { retries: 2 };
 
 const RETRY_DELAYS_MS = [500, 1500, 3000];
+// A read with no limit of its own gives up after this long. Without one, a connection the phone
+// kept from earlier that died quietly held a screen's spinner until you left and came back.
+const READ_TIMEOUT_MS = 15_000;
 
 // Call to atlas-engine. Authenticated calls carry the Privy access token; the engine verifies it
 // and works out which wallets belong to the caller.
@@ -46,11 +49,16 @@ async function engineRequest<T>(
 ): Promise<T> {
   if (!engineUrl) throw new EngineUnavailable('Engine URL is not configured');
   if (auth && !accessToken) throw new EngineUnavailable('Not signed in');
+  const limit = timeoutMs ?? (method === 'GET' ? READ_TIMEOUT_MS : undefined);
+  let timedOut = false;
   for (let attempt = 0; ; attempt++) {
     try {
-      return await engineAttempt<T>(method, path, accessToken, body, auth, timeoutMs, pinAuthorization);
+      return await engineAttempt<T>(method, path, accessToken, body, auth, limit, pinAuthorization);
     } catch (e) {
-      if (!(e instanceof EngineUnreachable) || attempt >= retries) throw e;
+      // A read that timed out is asked once more.
+      const again = e instanceof EngineUnreachable || (method === 'GET' && e instanceof EngineTimeout && !timedOut);
+      if (e instanceof EngineTimeout) timedOut = true;
+      if (!again || attempt >= retries) throw e;
       await new Promise((r) => setTimeout(r, RETRY_DELAYS_MS[Math.min(attempt, RETRY_DELAYS_MS.length - 1)]));
     }
   }
