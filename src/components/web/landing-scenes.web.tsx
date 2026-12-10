@@ -55,17 +55,23 @@ function HomeScene() {
       <div><span className="ls-label">Trading</span><strong>$1,237.86</strong></div>
     </div>
     <span className="ls-label ls-head">Your assets</span>
-    {[['T', 'Tesla', '+4.2%', 'up'], ['S', 'Solana', '+1.8%', 'up'], ['B', 'BONK', '−3.1%', 'down']].map(([m, n, p, d], k) => (
+    {[['Tesla', '+4.2%', 'up'], ['Solana', '+1.8%', 'up'], ['BONK', '−3.1%', 'down']].map(([n, p, d], k) => (
       <div key={n} className="ls-row ls-rise" style={{ animationDelay: `${300 + k * 140}ms` }}>
-        <span className="ls-mark">{m}</span><strong>{n}</strong><span className={`ls-change is-${d}`}>{p}</span>
+        <Logo name={n} /><strong>{n}</strong><span className={`ls-change is-${d}`}>{p}</span>
       </div>
     ))}
   </>;
 }
 
+// The app's own asset logos.
+const LOGO: Record<string, string> = {
+  Tesla: '/landing/assets/tsla.png', Solana: '/landing/assets/sol.png', Nvidia: '/landing/assets/nvda.png', BONK: '/landing/assets/bonk.png',
+};
+const Logo = ({ name }: { name: string }) => <img className="ls-logo" src={LOGO[name]} alt="" />;
+
 function BuyScene() {
   return <>
-    <div className="ls-top"><span className="ls-back"><Icon name="chevron-back" size={12} color="accentPink" /></span><strong>Tesla</strong></div>
+    <div className="ls-top"><span className="ls-back"><Icon name="chevron-back" size={12} color="accentPink" /></span><Logo name="Tesla" /><strong>Tesla</strong></div>
     <strong className="ls-amount">$431.52</strong>
     <span className="ls-change is-up">+4.2% today</span>
     <svg viewBox="0 0 200 70" className="ls-chart" aria-hidden="true"><path d="M0 58 L18 52 L34 55 L52 44 L70 47 L88 36 L106 39 L124 28 L142 31 L160 18 L178 22 L200 8" /></svg>
@@ -129,7 +135,7 @@ export function TradeCard() {
   ];
   return <div className="lc-trade" aria-hidden="true">{rows.map(([n, k, p, d, path], i) => (
     <div key={n} className="lc-asset">
-      <span className="ls-mark">{n[0]}</span>
+      <Logo name={n} />
       <span className="lc-name"><strong>{n}</strong><small>{k}</small></span>
       <svg viewBox="0 0 90 30" className={`lc-spark is-${d}`} style={{ animationDelay: `${i * 220}ms` }}><path d={path} pathLength={1} /></svg>
       <span className={`ls-change is-${d}`}>{p}</span>
