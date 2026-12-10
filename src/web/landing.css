@@ -189,6 +189,9 @@
 .ls-row { display: flex; align-items: center; gap: 8px; padding: 7px 9px; border-radius: 13px; background: var(--l-panel); }
 .ls-row strong { flex: 1; font-family: var(--l-strong); font-weight: 600; font-size: 11px; }
 .ls-mark { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--l-panel-2); color: var(--l-blue-soft); font-family: var(--l-strong); font-size: 10px; }
+.ls-logo, .l-phone .ls-logo { flex: none; width: 24px; height: 24px; border-radius: 50%; object-fit: cover; }
+.ls-top .ls-logo { width: 20px; height: 20px; }
+.lc-asset .ls-logo { width: 32px; height: 32px; }
 .ls-mark.is-pink { background: var(--l-pink-wash); color: var(--l-pink-soft); }
 .ls-change { font-family: var(--l-strong); font-size: 10px; }
 .ls-change.is-up, .is-up { color: var(--l-green); }
