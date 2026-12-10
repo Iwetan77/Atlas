@@ -53,7 +53,9 @@ export async function predictionGeo(): Promise<boolean> {
 type Listing = { markets: PredictionMarket[]; events: PredictionEvent[] | null };
 const listings = new Map<string, { at: number; value: Listing }>();
 const listingFailures = new Map<string, string>();
-const listingsLoading = new Map<string, Promise<void>>();
+const listingsLoading = new Map<string, { at: number; run: Promise<void> }>();
+// A request older than this isn't joined; a fresh one starts (it should have answered by now).
+const LISTING_STUCK_MS = 25_000;
 const LISTING_FRESH_MS = 60_000;
 const listingPath = (query: string, topic: string, country: string | null) =>
   '/v1/predictions/markets?q=' + encodeURIComponent(query.trim()) + '&topic=' + encodeURIComponent(topic)
@@ -62,18 +64,19 @@ function loadListing(path: string, token: () => Promise<string | null>, force = 
   const kept = listings.get(path);
   if (!force && kept && Date.now() - kept.at < LISTING_FRESH_MS) return Promise.resolve();
   const running = listingsLoading.get(path);
-  if (running) return running;
-  const run = (async () => {
+  if (running && !force && Date.now() - running.at < LISTING_STUCK_MS) return running.run;
+  const entry = { at: Date.now() } as { at: number; run: Promise<void> };
+  entry.run = (async () => {
     try {
       const data = await engineGet<{ markets: PredictionMarket[]; events?: PredictionEvent[] }>(path, await token(), { timeoutMs: 20_000 });
       listings.set(path, { at: Date.now(), value: { markets: data.markets, events: data.events ?? null } });
       listingFailures.delete(path);
     } catch (e) {
       listingFailures.set(path, e instanceof Error ? e.message : 'Markets could not load.');
-    } finally { listingsLoading.delete(path); }
+    } finally { if (listingsLoading.get(path) === entry) listingsLoading.delete(path); }
   })();
-  listingsLoading.set(path, run);
-  return run;
+  listingsLoading.set(path, entry);
+  return entry.run;
 }
 export function usePredictionMarkets(query: string, topic = '', country: string | null = null) {
   const { authenticated, getAccessToken } = useAtlasAuth();
