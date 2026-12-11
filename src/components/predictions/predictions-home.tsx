@@ -48,7 +48,8 @@ const TOPICS: { label: string; tag: string }[] = [
   { label: 'Culture', tag: 'pop-culture' },
   { label: 'All', tag: '' },
 ];
-const TOPIC_TAGS = TOPICS.map((t) => t.tag).filter((t) => t && t !== FOR_YOU);
+// Read ahead: the first chips after For you (the engine reads the same two ahead).
+const READ_AHEAD = TOPICS.map((t) => t.tag).filter((t) => t && t !== FOR_YOU).slice(0, 2);
 // For you's sections, in the order their first event ranks.
 const SECTION: Record<PredictionTopic, string> = {
   africa: 'Around Africa', football: 'Football', crypto: 'Crypto', economy: 'Economy', esports: 'Esports',
@@ -75,12 +76,14 @@ export function PredictionsHome({ inTab = false }: { inTab?: boolean }) {
   const [query, setQuery] = useState('');
   const [topic, setTopic] = useState(TOPICS[0]);
   const [tab, setTab] = useState<'discover' | 'positions'>('discover');
-  const forYou = topic.tag === FOR_YOU && !query;
+  // A search starts from two letters.
+  const search = query.trim().length >= 2 ? query : '';
+  const forYou = topic.tag === FOR_YOU && !search;
   const feed = usePredictionFeed(country, forYou);
   // For you falls back to today's busiest if the ranked feed can't load.
-  const tag = query || topic.tag === FOR_YOU ? '' : topic.tag;
-  const { markets, events, loading, error, reload } = usePredictionMarkets(query, tag, country);
-  usePrefetchTopics(TOPIC_TAGS, country);
+  const tag = search || topic.tag === FOR_YOU ? '' : topic.tag;
+  const { markets, events, loading, error, reload } = usePredictionMarkets(search, tag, country, !forYou || !!feed.error);
+  usePrefetchTopics(READ_AHEAD, country, !feed.loading || !!feed.events?.length);
   // Whole events, drawn like For you's, when the engine sends them; else one card per market.
   const count = events ? events.length : markets?.length;
   const [scrolled, setScrolled] = useState(false);
@@ -96,7 +99,7 @@ export function PredictionsHome({ inTab = false }: { inTab?: boolean }) {
     } catch (e) { setClaimError(e instanceof Error ? e.message : 'Claim could not finish.'); }
     finally { setClaiming(null); }
   };
-  const heading = query ? 'Search results' : tag ? topic.label : 'Top markets';
+  const heading = search ? 'Search results' : tag ? topic.label : 'Top markets';
   // The note and history link wait until there is something on the screen above them.
   const busy = tab === 'discover'
     ? (forYou && !feed.error ? feed.loading && !feed.events?.length : loading && !count && !error)
@@ -134,7 +137,7 @@ export function PredictionsHome({ inTab = false }: { inTab?: boolean }) {
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.topics}
             scrollEventThrottle={32} onScroll={(e) => setScrolled(e.nativeEvent.contentOffset.x > 4)}>
             {TOPICS.map((t) => {
-              const on = t.label === topic.label && !query;
+              const on = t.label === topic.label && !search;
               return (
                 <Pressable key={t.label} onPress={() => { setTopic(t); setQuery(''); }}
                   accessibilityRole="button" accessibilityState={{ selected: on }}
