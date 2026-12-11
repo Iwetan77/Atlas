@@ -89,14 +89,15 @@ function loadListing(path: string, token: () => Promise<string | null>, force = 
   listingsLoading.set(path, entry);
   return entry.run;
 }
-export function usePredictionMarkets(query: string, topic = '', country: string | null = null) {
+// `enabled` false: nothing is asked (For you is showing, and its own feed is what's on the screen).
+export function usePredictionMarkets(query: string, topic = '', country: string | null = null, enabled = true) {
   const { authenticated, getAccessToken } = useAtlasAuth();
   const path = listingPath(query, topic, country);
   const [, redraw] = useReducer((n: number) => n + 1, 0);
   const token = useRef(getAccessToken);
   useEffect(() => { token.current = getAccessToken; });
   useEffect(() => {
-    if (!authenticated) return;
+    if (!authenticated || !enabled) return;
     let active = true;
     // A list that failed the first time (Polymarket's football list is large and slow when nobody
     // asked for it lately) is asked once more by itself before the error shows.
@@ -104,9 +105,9 @@ export function usePredictionMarkets(query: string, topic = '', country: string 
       void loadListing(path, () => token.current())
         .then(() => (active && !listings.has(path) ? loadListing(path, () => token.current(), true) : undefined))
         .finally(() => { if (active) redraw(); });
-    }, query ? 350 : 0);
+    }, query ? 500 : 0);
     return () => { active = false; clearTimeout(timer); };
-  }, [authenticated, path, query]);
+  }, [authenticated, enabled, path, query]);
   const value = listings.get(path)?.value ?? null;
   const error = value ? null : listingFailures.get(path) ?? null;
   return {
@@ -117,24 +118,25 @@ export function usePredictionMarkets(query: string, topic = '', country: string 
     reload: () => { listingFailures.delete(path); redraw(); void loadListing(path, () => token.current(), true).finally(redraw); },
   };
 }
-// Loads the topic chips' lists quietly, two at a time, once the screen is open, so switching
-// topics shows a list at once.
-export function usePrefetchTopics(topics: string[], country: string | null) {
+// Loads the first topic chips' lists quietly, one at a time, once For you is on the screen, so tapping
+// one shows its list at once. Only a few: every list is megabytes for the engine to read, and reading
+// them all at once made the one actually tapped wait.
+export function usePrefetchTopics(topics: string[], country: string | null, ready: boolean) {
   const { authenticated, getAccessToken } = useAtlasAuth();
   const token = useRef(getAccessToken);
   useEffect(() => { token.current = getAccessToken; });
   const key = topics.join(',');
   useEffect(() => {
-    if (!authenticated) return;
+    if (!authenticated || !ready) return;
     let active = true;
     const queue = key.split(',').filter(Boolean);
     const next = (): Promise<void> => {
       const topic = queue.shift();
       return active && topic ? loadListing(listingPath('', topic, country), () => token.current()).then(next) : Promise.resolve();
     };
-    const timer = setTimeout(() => { void next(); void next(); }, 1500);
+    const timer = setTimeout(() => { void next(); }, 500);
     return () => { active = false; clearTimeout(timer); };
-  }, [authenticated, key, country]);
+  }, [authenticated, key, country, ready]);
 }
 // For you: open events ranked for the user's country (football and home politics first in Lagos).
 // The last feed is kept on the device, so For you shows at once and refreshes underneath; an error
