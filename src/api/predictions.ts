@@ -231,6 +231,30 @@ export async function deleteComment(token: Token, id: string): Promise<void> {
   await enginePost('/v1/predictions/comments/' + encodeURIComponent(id) + '/delete', await token(), {}, SAFE_TO_REPLAY);
 }
 
+// A shared bet card: its short link, and the sharer's @handle shown on it.
+export async function createPredictionShare(token: string | null, marketId: string, tokenId: string, backed: boolean) {
+  return enginePost<{ code: string; url: string; handle: string | null }>('/v1/prediction-shares', token, { marketId, tokenId, backed }, { timeoutMs: 20_000 });
+}
+// What a shared card says, as it was when shared: anyone can open its link.
+export type SharedBet = {
+  code: string; url: string; marketId: string; tokenId: string; question: string; outcome: string; probability: string;
+  iconUrl: string | null; endDate: string | null; handle: string | null; points: number[];
+  // Whether the sharer held this side when they shared it.
+  backed?: boolean;
+};
+export function useSharedBet(code: string) {
+  const [bet, setBet] = useState<SharedBet | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const valid = /^[A-Za-z0-9_-]{8}$/.test(code);
+  useEffect(() => {
+    if (!valid) return;
+    let live = true;
+    engineGet<SharedBet>('/v1/prediction-shares/' + encodeURIComponent(code), null, { auth: false, timeoutMs: 20_000 })
+      .then((b) => { if (live) setBet(b); }, (e) => { if (live) setError(e instanceof Error ? e.message : 'This bet could not load.'); });
+    return () => { live = false; };
+  }, [code, valid]);
+  return { bet, error: valid ? error : "This bet isn't on Atlas." };
+}
 export type PredictionChartRange = '1D' | '1W' | '1M' | 'ALL';
 export type PredictionChartData = {
   marketId: string; range: PredictionChartRange;

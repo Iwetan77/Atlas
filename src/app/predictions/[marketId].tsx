@@ -13,6 +13,7 @@ import { useTradingShortfall } from '@/api/pockets';
 import { ProbabilityChart } from '@/components/predictions/probability-chart';
 import { MarketArt } from '@/components/predictions/market-art';
 import { MarketComments } from '@/components/predictions/comments';
+import { PredictionShare } from '@/components/predictions/prediction-share';
 import { endsLabel, percent, volumeLabel } from '@/components/predictions/market-card';
 import { BackHeader } from '@/components/ui/back-header';
 import { Card } from '@/components/ui/card';
@@ -41,6 +42,7 @@ export default function PredictionDetail() {
   const [rules, setRules] = useState(false);
   // An event's options past the first few show on request.
   const [allOptions, setAllOptions] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState('');
   const [result, setResult] = useState<string | null>(null);
@@ -87,7 +89,13 @@ export default function PredictionDetail() {
             {volumeLabel(market.volumeUsd) ? <View style={styles.meta}><Icon name="bar-chart-outline" size={13} color="textSecondary" /><Text variant="caption" color="textSecondary">{volumeLabel(market.volumeUsd)}</Text></View> : null}
           </View>
         </View>
+        <Pressable onPress={() => setShareOpen(true)} accessibilityRole="button" accessibilityLabel="Share this bet" hitSlop={6}
+          style={({ pressed }) => [styles.share, pressed && { opacity: 0.75, transform: [{ scale: 0.95 }] }]}>
+          <Icon name="share-social-outline" size={20} color="accentPink" />
+        </Pressable>
       </View>
+      <PredictionShare market={market} tokenId={outcome || market.outcomes[0].tokenId}
+        held={account?.positions.filter((p) => p.marketId === market.marketId && Number(p.shares) > 0).map((p) => p.tokenId) ?? []} visible={shareOpen} onClose={() => setShareOpen(false)} />
       <ProbabilityChart marketId={market.marketId} />
       {/* Every option in the event (a league's teams, a price's ladder): picking one opens it here. */}
       {market.event && market.event.markets.length > 1 ? <>
@@ -193,6 +201,7 @@ const styles = themedStyles(() => ({
   optionMore: { alignItems: 'center', paddingVertical: spacing.md },
   marketHeading: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.lg, padding: spacing.lg, borderRadius: radii.lg, backgroundColor: colors.bgSurface },
   headingText: { flex: 1, gap: spacing.sm },
+  share: { width: 40, height: 40, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentPinkDim },
   metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
   meta: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
