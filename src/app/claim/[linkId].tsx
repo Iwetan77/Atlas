@@ -171,6 +171,22 @@ export default function ClaimScreen() {
     let timer = setTimeout(tick, 2_500);
     return () => { live = false; clearTimeout(timer); };
   }, [sentTo, id]);
+  // Claimed to a bank: the bank is paid a little after the money lands; show what it got then.
+  const awaitingPaid = phase.kind === 'delivered' && !phase.label.startsWith('@') && !link?.paid;
+  useEffect(() => {
+    if (!awaitingPaid) return;
+    let live = true, tries = 0;
+    const tick = async () => {
+      try {
+        const next = await getCashLink(id);
+        if (!live) return;
+        if (next.paid) { setLink(next); return; }
+      } catch { /* try again */ }
+      if (live && ++tries < 30) timer = setTimeout(tick, 5_000);
+    };
+    let timer = setTimeout(tick, 3_000);
+    return () => { live = false; clearTimeout(timer); };
+  }, [awaitingPaid, id]);
   const delivered = phase.kind === 'done' || phase.kind === 'delivered';
   const from = link?.sender.handle ? `@${link.sender.handle}` : link?.sender.displayName ?? 'Someone';
 
@@ -184,16 +200,12 @@ export default function ClaimScreen() {
       <View style={styles.gift}>
         <View style={styles.giftIcon}><Icon name={delivered ? 'checkmark' : 'gift-outline'} size={32} color="textOnAccent" /></View>
         <Text variant="overline" style={styles.giftLabel}>{phase.kind === 'done' ? 'IN YOUR ATLAS BALANCE' : phase.kind === 'delivered' ? 'CLAIMED' : `A GIFT FROM ${from.toUpperCase()}`}</Text>
-        <Text variant="display" style={styles.amount}>{formatMoney(link.amount)}</Text>
+        <Text variant="display" style={styles.amount}>{formatMoney(link.paid ?? link.amount)}</Text>
         {link.message ? <Text style={styles.note}>“{link.message}”</Text> : null}
-        {phase.kind === 'sent' || phase.kind === 'delivered' ? <View style={styles.giftFooter}><Icon name={phase.kind === 'delivered' ? 'checkmark-circle-outline' : 'time-outline'} size={15} color="textOnAccent" />
-          <Text variant="caption" style={styles.giftLabel}>{phase.label}</Text></View> : null}
       </View>
-      {phase.kind === 'delivered' ? <View style={styles.loading}>
-        <Text variant="heading" style={styles.center}>{phase.label.startsWith('@') ? `Claimed to ${phase.label}` : 'Claimed to your bank'}</Text>
-        <PillButton label="Get Atlas" tone="secondary" icon="sparkles-outline" onPress={() => router.replace('/')} />
-      </View> : phase.kind === 'sent' ? <View style={styles.loading}>
-        <ActivityIndicator color={colors.accentPink} /><Text variant="heading" style={styles.center}>Claiming to {phase.label.startsWith('@') ? phase.label : 'your bank'}</Text>
+      {phase.kind === 'delivered' || phase.kind === 'sent' ? <View style={styles.sentTo}>
+        <Recipient label={phase.label} arrived={phase.kind === 'delivered'} />
+        {phase.kind === 'delivered' ? <PillButton label="Get Atlas" tone="secondary" icon="sparkles-outline" onPress={() => router.replace('/')} /> : null}
       </View> : phase.kind === 'done' ? <>
         <Text variant="heading" style={styles.center}>Your money has arrived</Text>
         <PillButton label="Open Atlas" onPress={() => router.replace('/')} />
@@ -225,6 +237,26 @@ export default function ClaimScreen() {
     </>}
   </Screen>;
 }
+// Where a claim went: "Opay · 0123456789 · ADA OBI" reads as the name, then the bank and the
+// account's last four (never the whole number on a public page).
+function Recipient({ label, arrived }: { label: string; arrived: boolean }) {
+  const handle = label.startsWith('@');
+  const [bank, account, name] = handle ? [label] : label.split(' · ');
+  const holder = name?.toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (_, gap: string, c: string) => gap + c.toUpperCase());
+  return <View style={styles.recipient}>
+    <View style={styles.recipientIcon}><Icon name={handle ? 'at' : 'business-outline'} size={20} color="textPrimary" /></View>
+    <View style={styles.recipientText}>
+      <Text variant="bodyStrong" numberOfLines={1}>{holder || bank}</Text>
+      {handle ? null : <View style={styles.recipientBank}>
+        <Text variant="caption" color="textSecondary" numberOfLines={1} style={styles.shrink}>{bank}</Text>
+        {account ? <Text variant="caption" color="textSecondary" selectable={false}>•••• {account.slice(-4)}</Text> : null}
+      </View>}
+    </View>
+    {arrived ? <View style={styles.recipientDone}><Icon name="checkmark" size={14} color="textOnAccent" /></View>
+      : <ActivityIndicator size="small" color={colors.accentPink} />}
+  </View>;
+}
+
 const styles = themedStyles(() => ({
   screen: { width: '100%', maxWidth: 520, alignSelf: 'center', gap: spacing.xl },
   wordmark: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.md },
@@ -234,7 +266,13 @@ const styles = themedStyles(() => ({
   giftLabel: { color: colors.textOnAccent, textAlign: 'center' },
   amount: { color: colors.textOnAccent, textAlign: 'center', fontSize: 44, lineHeight: 54 },
   note: { color: colors.textOnAccent, textAlign: 'center' },
-  giftFooter: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingTop: spacing.md },
+  sentTo: { gap: spacing.lg },
+  recipient: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, borderRadius: radii.lg, backgroundColor: colors.bgSurface },
+  recipientIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.bgSurfaceAlt, alignItems: 'center', justifyContent: 'center' },
+  recipientText: { flex: 1, minWidth: 0, gap: 2 },
+  recipientBank: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  recipientDone: { width: 24, height: 24, borderRadius: 12, backgroundColor: colors.success, alignItems: 'center', justifyContent: 'center' },
+  shrink: { flexShrink: 1 },
   center: { textAlign: 'center' },
   actions: { gap: spacing.md },
   modes: { flexDirection: 'row', gap: spacing.xs, padding: spacing.xs, borderRadius: radii.pill, backgroundColor: colors.bgTabBar },
