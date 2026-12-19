@@ -11,6 +11,8 @@ export type TransactionReceipt = {
   assetId: string | null; iconUrl: string | null; createdAtUnixMs: number;
   state: 'pending' | 'filled' | 'failed'; stage: string; amount: Money | null;
   txIds: string[]; error: string | null; summary: { label: string; value: string }[];
+  // A cash link's escrow: which link this send made.
+  linkEscrow?: string | null;
 };
 type Page = { transactions: TransactionReceipt[]; nextCursor: string | null };
 

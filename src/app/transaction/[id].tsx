@@ -7,6 +7,7 @@ import { useTransactionReceipt } from '@/api/transactions';
 import { ShareImageSheet } from '@/components/share/share-image-sheet';
 import { useShareImage } from '@/components/share/use-share-image';
 import { ReceiptCard } from '@/components/transactions/receipt-card';
+import { LinkCard } from '@/components/transactions/link-card';
 import { BackHeader } from '@/components/ui/back-header';
 import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
@@ -33,6 +34,7 @@ export default function ReceiptScreen() {
       <ReceiptCard receipt={receipt} stealth={stealthMode} cardRef={card}
         onLayout={(e) => { const { width, height } = e.nativeEvent.layout; if (width > 0 && height > 0) setAspect(width / height); }} />
       {receipt.state === 'pending' ? <Text variant="caption" color="textSecondary">{receipt.stage === 'sign' ? 'This action is waiting for your approval. Return Home to finish it.' : receipt.stage === 'validate' ? 'This plan is waiting for confirmation.' : receipt.kind === 'offramp' ? 'Your money is on its way to the bank. This page updates when the bank is paid.' : 'Your transfer is still being checked. This page will update as it settles.'}</Text> : null}
+      {receipt.kind === 'cashlink' && receipt.linkEscrow ? <LinkCard escrow={receipt.linkEscrow} /> : null}
       {receipt.error ? <Card variant="outlined"><Text color="danger" variant="caption">{receipt.error}</Text></Card> : null}
       <View style={styles.actions}>
         <View style={styles.action}><PillButton label="Share receipt" icon="share-outline" loading={sharing} disabled={stealthMode} onPress={() => void share()} /></View>
