@@ -570,6 +570,8 @@ export type CashLink = {
   sender: { displayName: string | null; handle: string | null };
   message: string | null;
   state: 'open' | 'processing' | 'claimed' | 'expired' | 'cancelled';
+  // Claimed to a bank: what the bank was paid, once it was.
+  paid?: Money | null;
   shortCode?: string;
   claimIntentId?: string | null;
   expiresAtUnixMs: number;
