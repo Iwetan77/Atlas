@@ -15,8 +15,8 @@ import { colors, radii, spacing, themedStyles } from '@/theme';
 export type Destination = 'bank' | 'handle';
 
 // Claiming a link with no Atlas account: whoever holds the link sends it to a Nigerian bank account
-// or an Atlas @handle. Type the account number and the banks it belongs to come up with the
-// holder's name; or type an @handle. `onSent` gets where it went.
+// or an Atlas @handle. Type the account number, then choose the bank, or tap one of the banks it's
+// found at (with the holder's name); or type an @handle. `onSent` gets where it went.
 export function ClaimTo({
   link,
   secret,
@@ -43,14 +43,13 @@ function BankClaim({ link, secret, onSent }: { link: CashLink; secret: string; o
   const [picked, setPicked] = useState<{ number: string; bank: Bank } | null>(null);
   const [banks, setBanks] = useState<Bank[] | null>(null);
   const [banksError, setBanksError] = useState<string | null>(null);
-  const [picking, setPicking] = useState(false);
   const complete = number.length === 10;
   const guesses = complete && found?.number === number ? found.banks : null;
-  const guessing = complete && guesses === null;
   const bank = picked?.number === number ? picked.bank : null;
   const setBank = (b: Bank | null) => setPicked(b ? { number, bank: b } : null);
 
-  // Ten digits: the banks that number belongs to, each with the holder's name.
+  // Ten digits: the banks that number belongs to, each with the holder's name, suggested under the
+  // bank field. The field itself is there at once, as in the app: no waiting on the search.
   useEffect(() => {
     if (!complete) return;
     let live = true;
@@ -62,12 +61,10 @@ function BankClaim({ link, secret, onSent }: { link: CashLink; secret: string; o
     };
   }, [complete, number, link.linkId, secret]);
 
-  // The full list, only when the number isn't found at a popular bank (or they ask for another).
-  const needList = picking || (guesses !== null && guesses.length === 0);
   useEffect(() => {
-    if (!needList || banks) return;
+    if (!complete || banks) return;
     linkBanks(link.linkId, secret).then(setBanks, (e) => setBanksError(errorMessage(e)));
-  }, [needList, banks, link.linkId, secret]);
+  }, [complete, banks, link.linkId, secret]);
 
   const target: CashLinkTarget | null = complete && bank ? { type: 'bank', bankCode: bank.code, accountNumber: number } : null;
 
@@ -83,13 +80,14 @@ function BankClaim({ link, secret, onSent }: { link: CashLink; secret: string; o
         prefix={<Icon name="keypad-outline" size={20} color="textSecondary" />}
         accessibilityLabel="Account number"
       />
-      {guessing ? (
+      {complete && !target ? <BankPicker banks={banks} value={bank} onChange={setBank} error={banksError} /> : null}
+      {complete && !target && guesses === null ? (
         <View style={styles.row}>
           <ActivityIndicator color={colors.accentPink} />
           <Text color="textSecondary">Finding the account…</Text>
         </View>
       ) : null}
-      {!target && guesses && guesses.length > 0 && !picking ? (
+      {!target && guesses && guesses.length > 0 ? (
         <View style={styles.options}>
           {guesses.map((g) => (
             <Pressable
@@ -110,24 +108,15 @@ function BankClaim({ link, secret, onSent }: { link: CashLink; secret: string; o
               <Icon name="chevron-forward" size={18} color="textSecondary" />
             </Pressable>
           ))}
-          <Pressable onPress={() => setPicking(true)} hitSlop={8} accessibilityRole="button" style={styles.other}>
-            <Text variant="label" color="accentPinkTint">
-              Another bank
-            </Text>
-          </Pressable>
         </View>
       ) : null}
-      {!target && needList ? <BankPicker banks={banks} value={bank} onChange={setBank} error={banksError} /> : null}
       {target ? (
         <Review
           key={`${target.bankCode}:${target.accountNumber}`}
           link={link}
           secret={secret}
           target={target}
-          onChange={() => {
-            setBank(null);
-            setPicking(false);
-          }}
+          onChange={() => setBank(null)}
           onSent={onSent}
         />
       ) : null}
@@ -301,10 +290,6 @@ const styles = themedStyles(() => ({
   },
   pressed: {
     opacity: 0.8,
-  },
-  other: {
-    alignSelf: 'center',
-    paddingVertical: spacing.xs,
   },
   review: {
     gap: spacing.lg,
