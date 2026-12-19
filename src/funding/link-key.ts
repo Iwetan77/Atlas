@@ -29,6 +29,20 @@ export async function keepLinkKey(key: LinkKey): Promise<void> {
   await SecureStore.setItemAsync(name, key.secret);
 }
 
+// The key a link made on this phone was kept under, or null (made on another phone, or private
+// browsing). With it the sender can share the link again.
+export async function readLinkKey(escrow: string): Promise<LinkKey | null> {
+  const name = `atlas-link-${escrow.toLowerCase()}`;
+  let secret: string | null = null;
+  try {
+    secret = Platform.OS === 'web' ? window.localStorage.getItem(name) : await SecureStore.getItemAsync(name);
+  } catch {
+    return null;
+  }
+  if (!secret || !/^0x[0-9a-fA-F]{64}$/.test(secret)) return null;
+  return { secret: secret as `0x${string}`, escrow: escrow.toLowerCase() };
+}
+
 // The public alias is short; the private key stays in the fragment, never in server logs.
 // Nine hash bytes give a stable 12-character alias; the engine enforces uniqueness.
 // The React Native/browser Buffer implementation supports base64, not Node’s base64url.
