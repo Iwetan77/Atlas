@@ -63,7 +63,7 @@ function WithdrawSheet({ visible, onClose }: { visible: boolean; onClose: () => 
       router.push({ pathname, params: { from: 'withdraw' } });
     };
     return [
-      { key: 'payout', title: 'Pay out', subtitle: 'Banks in Nigeria, local money in 15 more countries', icon: 'globe-outline', onPress: go('/send/payout') },
+      { key: 'payout', title: 'Pay out', subtitle: 'Banks in Nigeria, local money in 40+ countries', icon: 'globe-outline', onPress: go('/send/payout') },
       { key: 'friend', title: 'Atlas Friends', subtitle: 'To any @handle, instant and free', icon: 'paper-plane-outline', onPress: go('/send/friend') },
       { key: 'link', title: 'Atlas Link', subtitle: 'Share a link anyone can claim', icon: 'link-outline', onPress: go('/send/link') },
       {
