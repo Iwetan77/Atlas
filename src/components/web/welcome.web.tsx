@@ -9,7 +9,7 @@ import '@/web/landing.css';
 const QUESTIONS: { q: string; a: string }[] = [
   { q: 'Do I need to know crypto?', a: 'No. There is no seed phrase to keep and no gas to buy first. Sign in with Google or email and your wallet is ready.' },
   { q: 'How do I add money?', a: 'Send USDC, USDT, SOL, BTC and more from any wallet or exchange, or pay by bank transfer in Nigeria. It lands in your Atlas balance, ready to spend, trade or send.' },
-  { q: 'Where can I send money?', a: 'To anyone on Atlas by their @handle, to anyone at all with an Atlas Link, to a bank in Nigeria, and to 15 more countries in their own currency.' },
+  { q: 'Where can I send money?', a: 'To anyone on Atlas by their @handle, to anyone at all with an Atlas Link, to a bank in Nigeria, and to 40+ countries in their own currency.' },
   { q: 'What can I buy?', a: 'Stocks, crypto and memes across Solana, Base, Sui, NEAR and Hyperliquid, plus outcomes on Polymarket.' },
   { q: 'Where can I use Atlas?', a: 'On the web, on Android, and on iPhone from your Home Screen.' },
 ];
@@ -72,7 +72,7 @@ export function DesktopWelcome() {
       <h2 id="features-title">Everything one balance can do.</h2>
       <div className="l-bento">
         <article className="l-card is-wide"><h3>Send to a name, or a link.</h3><SendCard /></article>
-        <article className="l-card"><h3>Pay out in 16 countries.</h3><PayoutCard /></article>
+        <article className="l-card"><h3>Pay out in 40+ countries.</h3><PayoutCard /></article>
         <article className="l-card"><h3>Stocks, crypto and memes.</h3><TradeCard /></article>
         <article className="l-card"><h3>Save, and see what it could become.</h3><SaveCard /></article>
         <article className="l-card"><h3>Call what happens next.</h3><PredictCard /></article>
