@@ -69,7 +69,7 @@ const OWN: Record<string, DisplayCurrency> = {
   CM: 'XAF', CF: 'XAF', TD: 'XAF', CG: 'XAF', GQ: 'XAF', GA: 'XAF',
   CA: 'CAD', AU: 'AUD', CH: 'CHF', LI: 'CHF', SE: 'SEK', NO: 'NOK', DK: 'DKK', PL: 'PLN', TR: 'TRY',
   AE: 'AED', SA: 'SAR', IN: 'INR', PK: 'PKR', PH: 'PHP', ID: 'IDR', JP: 'JPY', CN: 'CNY', SG: 'SGD',
-  HK: 'HKD', BR: 'BRL', MX: 'MXN',
+  HK: 'HKD', BR: 'BRL', MX: 'MXN', AR: 'ARS', CO: 'COP',
 };
 
 // The currency Atlas shows money in for someone living in `country`: their own when Atlas has it, dollars otherwise.
