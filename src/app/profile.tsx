@@ -4,7 +4,7 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useFocusEffect } from 'expo-router';
 import { type ReactNode, useCallback, useEffect, useState, useSyncExternalStore } from 'react';
-import { ActivityIndicator, Platform, Pressable, Switch, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, View } from 'react-native';
 
 import { useBalance } from '@/api/balance';
 import { useEmailSettings } from '@/api/emails';
@@ -23,6 +23,7 @@ import { Screen } from '@/components/ui/screen';
 import { Flag } from '@/components/ui/flag';
 import { SelectSheet } from '@/components/ui/select-sheet';
 import { Text } from '@/components/ui/text';
+import { Toggle } from '@/components/ui/toggle';
 import { CURRENCIES } from '@/format/currencies';
 import { currencySymbol, formatMoney, formatTokenNumber, HIDDEN, hiddenMoney } from '@/format/money';
 import { biometricsOn, biometry, disableBiometrics, enableBiometrics, type Biometry } from '@/security/biometrics';
@@ -320,15 +321,7 @@ function ToggleRow(props: {
   return (
     <View style={styles.row}>
       <RowLabel icon={props.icon} title={props.title} subtitle={props.subtitle} />
-      <Switch
-        value={props.value}
-        onValueChange={props.onChange}
-        trackColor={{ false: colors.textDisabled, true: colors.accentPink }}
-        thumbColor={colors.surfaceLight}
-        ios_backgroundColor={colors.textDisabled}
-        // The website's switch has its own "on" knob colour (teal by default).
-        {...({ activeThumbColor: colors.surfaceLight } as object)}
-      />
+      <Toggle value={props.value} onChange={props.onChange} accessibilityLabel={props.title} />
     </View>
   );
 }

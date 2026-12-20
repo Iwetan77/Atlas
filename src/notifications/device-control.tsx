@@ -1,7 +1,8 @@
-import { ActivityIndicator, Pressable, Switch, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
+import { Toggle } from '@/components/ui/toggle';
 import { useNotifications } from '@/notifications/context';
 import { colors, radii, spacing, themedStyles } from '@/theme';
 
@@ -10,8 +11,7 @@ export function NotificationDeviceControl() {
   return <View style={styles.block}>
     <View style={styles.row}><View style={styles.icon}><Icon name="notifications-outline" size={20} color="accentPinkTint" /></View>
       <View style={styles.text}><Text variant="bodyStrong">Notify me on this device</Text><Text variant="caption" color="textSecondary">{device.explanation}</Text></View>
-      {device.busy ? <ActivityIndicator color={colors.accentPink} /> : device.enabled ? <Switch value onValueChange={() => void device.change(false)}
-        trackColor={{ true: colors.accentPink }} thumbColor={colors.surfaceLight} {...({ activeThumbColor: colors.surfaceLight } as object)} accessibilityLabel="Turn off device notifications" />
+      {device.busy ? <ActivityIndicator color={colors.accentPink} /> : device.enabled ? <Toggle value onChange={() => void device.change(false)} accessibilityLabel="Turn off device notifications" />
         : device.available ? <Pressable accessibilityRole="button" onPress={() => void device.change(true)} style={styles.enable}><Text variant="label" color="accentPinkTint">Enable</Text></Pressable> : null}
     </View>
     {device.error ? <Text variant="caption" color="danger">{device.error}</Text> : null}
