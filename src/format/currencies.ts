@@ -46,6 +46,8 @@ export const CURRENCIES: CurrencyInfo[] = [
   { code: 'HKD', label: 'Hong Kong dollar', country: 'HK', symbol: 'HK$', name: 'Hong Kong dollars', decimals: 2, quick: [50, 100, 500] },
   { code: 'BRL', label: 'Brazilian real', country: 'BR', symbol: 'R$', name: 'reais', decimals: 2, quick: [20, 50, 200] },
   { code: 'MXN', label: 'Mexican peso', country: 'MX', symbol: 'MX$', name: 'pesos', decimals: 2, quick: [100, 200, 1_000] },
+  { code: 'ARS', label: 'Argentine peso', country: 'AR', symbol: 'AR$', name: 'pesos', decimals: 2, quick: [10_000, 20_000, 100_000] },
+  { code: 'COP', label: 'Colombian peso', country: 'CO', symbol: 'COL$', name: 'pesos', decimals: 0, quick: [20_000, 50_000, 200_000] },
 ];
 
 const BY_CODE = new Map(CURRENCIES.map((c) => [c.code, c]));
