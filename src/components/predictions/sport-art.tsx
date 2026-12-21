@@ -12,6 +12,7 @@ const COURT = '#DE7430', COURT_PAINT = '#C55A26', COURT_SEAM = 'rgba(120,52,14,0
 const PITCH = '#2B9455', PITCH_STRIPE = '#31A15E';
 const FIELD = '#2E8649', FIELD_STRIPE = '#33904F', FIELD_END = '#25703C';
 const GOLD = '#F2C230';
+const EDGE = 'rgba(20,22,30,0.22)';
 
 export const TRACK = 64;
 
@@ -154,6 +155,8 @@ export function SportGoal({ sport, layer }: { sport: PredictionSport; layer: 'ba
       <Rect x={29} y={37} width={6} height={5} fill="#9A9FAA" />
       <Path d="M14,44 A18,3.6 0 0 1 50,44" fill="none" stroke="#B8441A" strokeWidth={3} />
     </G> : <G>
+      {/* A faint dark edge under the white, so the net still reads on a light page. */}
+      {Array.from({ length: 7 }, (_, i) => <Line key={'e' + i} x1={14 + i * 6} y1={44} x2={21 + i * 3.7} y2={68} stroke={EDGE} strokeWidth={2.6} />)}
       {Array.from({ length: 7 }, (_, i) => <Line key={i} x1={14 + i * 6} y1={44} x2={21 + i * 3.7} y2={68} stroke="#FFFFFF" strokeOpacity={0.92} strokeWidth={1.2} />)}
       <Path d="M16,50 L48,50 M18,56 L46,56 M20,62 L44,62" stroke="#FFFFFF" strokeOpacity={0.7} strokeWidth={1} />
       <Path d="M14,44 A18,3.6 0 0 0 50,44" fill="none" stroke="#E2561C" strokeWidth={3} />
@@ -161,11 +164,12 @@ export function SportGoal({ sport, layer }: { sport: PredictionSport; layer: 'ba
   </Svg>;
   if (sport === 'football') return <Svg width={width} height={height}>
     {layer === 'back' ? <G>
-      <Rect x={7} y={8} width={70} height={50} fill="#FFFFFF" fillOpacity={0.1} />
+      <Rect x={7} y={8} width={70} height={50} fill="#1D1F26" fillOpacity={0.1} />
       <Ellipse cx={42} cy={60} rx={40} ry={2.5} fill="#000000" fillOpacity={0.18} />
     </G> : <G>
       {Array.from({ length: 12 }, (_, i) => <Line key={'v' + i} x1={12 + i * 5.6} y1={9} x2={12 + i * 5.6} y2={58} stroke="#FFFFFF" strokeOpacity={0.45} strokeWidth={0.8} />)}
       {Array.from({ length: 8 }, (_, i) => <Line key={'h' + i} x1={7} y1={14 + i * 6} x2={77} y2={14 + i * 6} stroke="#FFFFFF" strokeOpacity={0.45} strokeWidth={0.8} />)}
+      <Path d="M6,59 L6,7 L78,7 L78,59" fill="none" stroke={EDGE} strokeWidth={6} strokeLinejoin="round" />
       <Path d="M6,59 L6,7 L78,7 L78,59" fill="none" stroke="#FFFFFF" strokeWidth={3.5} strokeLinejoin="round" />
     </G>}
   </Svg>;
