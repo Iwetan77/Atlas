@@ -12,9 +12,12 @@ export type PredictionMarket = {
   volumeUsd: string; tradeable: boolean; closed: boolean; negRisk: boolean;
   // The short name inside its event: a team, "Draw", a price ("↑ 70,000").
   label?: string | null;
+  // Its sport, for the slide to buy's ball and ground: "football" is the world's game.
+  sport?: PredictionSport | null;
   // On the market page: its event with every option in it, likeliest first (a league's teams).
   event?: { eventId: string; title: string; markets: PredictionMarket[] } | null;
 };
+export type PredictionSport = 'basketball' | 'football' | 'american-football';
 export type PredictionTopic = 'africa' | 'football' | 'crypto' | 'economy' | 'esports' | 'us' | 'tech' | 'culture' | 'world' | 'other';
 // A whole event (a match, Bitcoin's December price) with its main markets, as For you ranks them.
 export type PredictionEvent = {
