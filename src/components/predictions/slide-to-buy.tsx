@@ -142,12 +142,16 @@ export function SlideToBuy({ label, sport, disabled, progress, onSlide, celebrat
     })
     .onFinalize(() => { press.set(withTiming(1, { duration: 150, easing: EASE_OUT })); });
 
-  // The ground shows from the start up to the middle of the ball.
+  // The ground shows from the start up to the middle of the ball, and all of it once the ball is home.
+  const edge = (at: number, m: number) => {
+    'worklet';
+    return at + INSET + THUMB / 2 + (m > 0 ? at / m : 0) * (THUMB / 2 + INSET);
+  };
   const revealOuter = useAnimatedStyle(() => ({
     opacity: interpolate(x.get(), [0, 10], [0, 1], Extrapolation.CLAMP),
-    transform: [{ translateX: -full.get() + x.get() + INSET + THUMB / 2 }],
+    transform: [{ translateX: -full.get() + edge(x.get(), max.get()) }],
   }));
-  const revealInner = useAnimatedStyle(() => ({ transform: [{ translateX: full.get() - (x.get() + INSET + THUMB / 2) }] }));
+  const revealInner = useAnimatedStyle(() => ({ transform: [{ translateX: full.get() - edge(x.get(), max.get()) }] }));
   const hint = useAnimatedStyle(() => ({
     opacity: interpolate(x.get(), [0, Math.max(max.get() * 0.45, 1)], [1, 0], Extrapolation.CLAMP),
   }));

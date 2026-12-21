@@ -66,6 +66,7 @@ export default function PredictionDetail() {
   const ready = market?.tradeable && availability?.configured && availability.deviceSubmission && availability.deviceAllowed;
   const { quote, quoting, error, clear } = useLiveQuote(
     ready && outcome && (side === 'buy' ? Number(amount) > 0 : Number(shares) > 0) ? request : null, !busy);
+  const done = () => { reload(); clear(); setAmount(''); setShares(''); };
   // True when the trade went through: the slide then scores and the ticket opens (for a buy).
   const go = async (): Promise<boolean> => {
     if (!quote || !market) return false;
@@ -85,9 +86,9 @@ export default function PredictionDetail() {
           s.stage === 'sign' ? 'Your phone is approving the next step' : 'Confirming your prediction');
       });
       if (final?.state === 'filled') {
+        // A buy keeps its quote on screen while the ball scores; the ticket clears it.
         if (side === 'buy') setTicket({ ...slip, at: Date.now() });
-        else setResult('Sold. The proceeds are in Predictions cash.');
-        reload(); clear(); setAmount(''); setShares('');
+        else { setResult('Sold. The proceeds are in Predictions cash.'); done(); }
         return true;
       }
       if (final) setResult(final.error ?? 'That did not settle. Check Activity.');
@@ -197,7 +198,7 @@ export default function PredictionDetail() {
       {result ? <Card><Text>{result}</Text><PillButton label="View activity" size="sm" tone="secondary" onPress={() => router.push('/transactions')} /></Card> : null}
       <SlideToBuy key={side} label={(side === 'buy' ? 'Slide to buy ' : 'Slide to sell ') + (market.outcomes.find((o) => o.tokenId === outcome)?.label ?? 'shares')}
         sport={side === 'buy' ? market.sport ?? null : null} celebrate={side === 'buy'} progress={progress}
-        disabled={!quote || !ready || quoting || busy} onSlide={go} onScored={() => setTicketOpen(true)} />
+        disabled={!quote || !ready || quoting || busy} onSlide={go} onScored={() => { setTicketOpen(true); done(); }} />
       <BetTicket ticket={ticket} visible={ticketOpen} onClose={() => setTicketOpen(false)}
         onShare={() => { setTicketOpen(false); setShareOpen(true); }} />
       <Pressable onPress={() => setRules((v) => !v)} accessibilityRole="button" accessibilityState={{ expanded: rules }} style={styles.rules}>
