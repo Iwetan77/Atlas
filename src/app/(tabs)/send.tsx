@@ -24,7 +24,7 @@ export default function SendScreen() {
         href="/send/payout"
         tile={<IconTile icon="globe-outline" tone="blue" />}
         title="Pay out"
-        subtitle="Banks in Nigeria, local money in 15 more countries"
+        subtitle="Banks in Nigeria, local money in 40+ countries"
       />
       <SendOption
         href="/send/friend"
