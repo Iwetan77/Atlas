@@ -13,7 +13,9 @@ import { useTradingShortfall } from '@/api/pockets';
 import { ProbabilityChart } from '@/components/predictions/probability-chart';
 import { MarketArt } from '@/components/predictions/market-art';
 import { MarketComments } from '@/components/predictions/comments';
+import { BetTicket, type BetTicketData } from '@/components/predictions/bet-ticket';
 import { PredictionShare } from '@/components/predictions/prediction-share';
+import { SlideToBuy } from '@/components/predictions/slide-to-buy';
 import { endsLabel, percent, volumeLabel } from '@/components/predictions/market-card';
 import { BackHeader } from '@/components/ui/back-header';
 import { Card } from '@/components/ui/card';
@@ -43,6 +45,8 @@ export default function PredictionDetail() {
   // An event's options past the first few show on request.
   const [allOptions, setAllOptions] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [ticket, setTicket] = useState<BetTicketData | null>(null);
+  const [ticketOpen, setTicketOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState('');
   const [result, setResult] = useState<string | null>(null);
@@ -62,8 +66,18 @@ export default function PredictionDetail() {
   const ready = market?.tradeable && availability?.configured && availability.deviceSubmission && availability.deviceAllowed;
   const { quote, quoting, error, clear } = useLiveQuote(
     ready && outcome && (side === 'buy' ? Number(amount) > 0 : Number(shares) > 0) ? request : null, !busy);
-  const go = async () => {
-    if (!quote) return;
+  // True when the trade went through: the slide then scores and the ticket opens (for a buy).
+  const go = async (): Promise<boolean> => {
+    if (!quote || !market) return false;
+    const picked = market.outcomes.find((o) => o.tokenId === outcome);
+    const label = picked?.label ?? '';
+    const yesNo = /^(yes|no)$/i.test(label);
+    const pick = market.label ?? (yesNo ? market.question : label);
+    const slip: BetTicketData = {
+      title: market.event?.title ?? (pick === market.question ? null : market.question),
+      pick, side: yesNo || market.label ? label : null, chance: percent(picked?.probability ?? '0'),
+      iconUrl: market.iconUrl, question: market.question, pay: quote.pay, payout: quote.potentialPayout, at: Date.now(),
+    };
     setBusy(true); setResult(null); setProgress('Preparing your prediction');
     try {
       const final = await runIntent(() => executePrediction(getAccessToken, quote.quoteId), undefined, (s) => {
@@ -71,11 +85,17 @@ export default function PredictionDetail() {
           s.stage === 'sign' ? 'Your phone is approving the next step' : 'Confirming your prediction');
       });
       if (final?.state === 'filled') {
-        setResult(side === 'buy' ? 'Your prediction is open.' : 'Sold. The proceeds are in Predictions cash.');
+        if (side === 'buy') setTicket({ ...slip, at: Date.now() });
+        else setResult('Sold. The proceeds are in Predictions cash.');
         reload(); clear(); setAmount(''); setShares('');
-      } else if (final) setResult(final.error ?? 'That did not settle. Check Activity.');
-    } catch (e) { setResult(e instanceof StillSettling ? 'Still processing. Check Activity; keep Atlas open to finish the next step.' : friendlyTxError(e)); }
-    finally { setBusy(false); setProgress(''); }
+        return true;
+      }
+      if (final) setResult(final.error ?? 'That did not settle. Check Activity.');
+      return false;
+    } catch (e) {
+      setResult(e instanceof StillSettling ? 'Still processing. Check Activity; keep Atlas open to finish the next step.' : friendlyTxError(e));
+      return false;
+    } finally { setBusy(false); setProgress(''); }
   };
   return <Screen stickyTitle={market?.question ?? 'Prediction'}>
     <BackHeader title="Prediction" />
@@ -109,7 +129,7 @@ export default function PredictionDetail() {
                 onPress={() => {
                   if (on) return;
                   const event = market.event;
-                  setMarket({ ...m, event });
+                  setMarket({ ...m, event, sport: m.sport ?? market.sport });
                   setOutcome(m.outcomes[0]?.tokenId ?? '');
                   clear(); setResult(null); setAmount(''); setShares('');
                   router.setParams({ marketId: m.marketId, tokenId: m.outcomes[0]?.tokenId });
@@ -175,9 +195,11 @@ export default function PredictionDetail() {
       {error ? <MoneyError message={error} shortfall={side === 'buy' ? shortfall : undefined} /> : null}
       {!ready ? <View style={styles.notice}><Icon name="information-circle-outline" size={20} color="accentPinkTint" /><Text variant="caption" color="textSecondary" style={{ flex: 1 }}>{market.closed ? 'This event has closed.' : availability?.reason ?? 'Checking trading availability…'}</Text></View> : null}
       {result ? <Card><Text>{result}</Text><PillButton label="View activity" size="sm" tone="secondary" onPress={() => router.push('/transactions')} /></Card> : null}
-      <PillButton label={(side === 'buy' ? 'Buy ' : 'Sell ') + (market.outcomes.find((o) => o.tokenId === outcome)?.label ?? 'shares')}
-        loading={busy} disabled={!quote || !ready || quoting || busy} onPress={go} />
-      {busy ? <Text variant="caption" color="textSecondary">{progress}</Text> : null}
+      <SlideToBuy key={side} label={(side === 'buy' ? 'Slide to buy ' : 'Slide to sell ') + (market.outcomes.find((o) => o.tokenId === outcome)?.label ?? 'shares')}
+        sport={side === 'buy' ? market.sport ?? null : null} celebrate={side === 'buy'} progress={progress}
+        disabled={!quote || !ready || quoting || busy} onSlide={go} onScored={() => setTicketOpen(true)} />
+      <BetTicket ticket={ticket} visible={ticketOpen} onClose={() => setTicketOpen(false)}
+        onShare={() => { setTicketOpen(false); setShareOpen(true); }} />
       <Pressable onPress={() => setRules((v) => !v)} accessibilityRole="button" accessibilityState={{ expanded: rules }} style={styles.rules}>
         <Text variant="bodyStrong">How this event resolves</Text><Icon name={rules ? 'chevron-up' : 'chevron-down'} color="accentPink" />
       </Pressable>
