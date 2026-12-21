@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
@@ -33,7 +33,9 @@ export default function SendToFriendScreen() {
   const { displayCurrency } = useSettings();
   const runIntent = useRunIntent();
 
-  const [raw, setRaw] = useState('');
+  // Pay out hands someone on Atlas over here with their handle filled in.
+  const { to } = useLocalSearchParams<{ to?: string }>();
+  const [raw, setRaw] = useState(() => to ?? '');
   // The last lookup, tagged with the handle it's for. Anything newer is still being looked up.
   const [answer, setAnswer] = useState<{ handle: string; lookup: Lookup } | null>(null);
   const [amount, setAmount] = useState('');

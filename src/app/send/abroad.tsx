@@ -17,6 +17,7 @@ import { BackHeader } from '@/components/ui/back-header';
 import { Card } from '@/components/ui/card';
 import { Field } from '@/components/ui/field';
 import { Flag } from '@/components/ui/flag';
+import { Icon } from '@/components/ui/icon';
 import { PillButton } from '@/components/ui/pill-button';
 import { Screen } from '@/components/ui/screen';
 import { Text } from '@/components/ui/text';
@@ -38,9 +39,9 @@ const WALLET = /^0x[0-9a-fA-F]{40}$/;
 const OTHER_CHAIN = /^(0x[0-9a-fA-F]{64}|[1-9A-HJ-NP-Za-km-z]{32,44}|G[A-Z2-7]{55}|[a-z0-9_-]+\.near)$/;
 const HANDLE = /^@[A-Za-z0-9_]{3,20}$/;
 
-// Pay out abroad: their Celo wallet or @handle, their own coin (KESm, GHSm, …) or USDT, the amount,
-// one confirm. Both are paid on Celo, so only a Celo address can receive them. USDT is counted in
-// dollars.
+// Pay out abroad: their Celo wallet, their own coin (KESm, GHSm, …) or USDT, the amount, one
+// confirm. Both are paid on Celo, so only a Celo address can receive them; USDT is counted in dollars.
+// Someone on Atlas is paid with Send instead: dollars in their Spendable, ready for anything.
 export default function PayoutAbroadScreen() {
   const { country: code } = useLocalSearchParams<{ country?: string }>();
   const { getAccessToken } = useAtlasAuth();
@@ -81,18 +82,18 @@ export default function PayoutAbroadScreen() {
   };
   const to = address.trim();
   const isHandle = HANDLE.test(to);
-  const valid = isHandle || WALLET.test(to);
+  const valid = WALLET.test(to);
   const value = Number(amount) || 0;
   const request = useCallback(
     () =>
       requestPayoutQuote(getAccessToken, {
         country: country?.code ?? '',
-        ...(isHandle ? { handle: to } : { address: to }),
+        address: to,
         ...(coin ? { coin } : {}),
         amount: { amount: value.toFixed(2), currency: unit },
         displayCurrency,
       }),
-    [getAccessToken, country, to, isHandle, coin, unit, value, displayCurrency],
+    [getAccessToken, country, to, coin, unit, value, displayCurrency],
   );
   const { quote, quoting, error, secondsLeft, reload } = useLiveQuote(
     country && value > 0 && valid ? request : null,
@@ -144,14 +145,14 @@ export default function PayoutAbroadScreen() {
           <View style={styles.addressRow}>
             <View style={styles.addressField}>
               <Field
-                placeholder="@handle or Celo address (0x…)"
+                placeholder="Celo address (0x…)"
                 value={address}
                 onChangeText={setAddress}
                 autoCapitalize="none"
                 autoCorrect={false}
                 clearable
                 clearLabel="Clear address"
-                accessibilityLabel="Handle or Celo address"
+                accessibilityLabel="Celo address"
               />
             </View>
             <Pressable onPress={paste} accessibilityRole="button" style={({ pressed }) => [styles.paste, pressed && styles.pressed]}>
@@ -161,10 +162,27 @@ export default function PayoutAbroadScreen() {
           {to.length > 0 && !valid && !to.startsWith('@') ? (
             <Text color="danger">
               {OTHER_CHAIN.test(to)
-                ? `${coin ?? country.currency} only arrives on Celo. Use a Celo address or an @handle.`
+                ? `${coin ?? country.currency} only arrives on Celo. Use a Celo address.`
                 : 'That isn’t a Celo address.'}
             </Text>
           ) : null}
+          {isHandle ? (
+            <Pressable
+              onPress={() => router.replace({ pathname: '/send/friend', params: { to: to.slice(1), from: 'withdraw' } })}
+              accessibilityRole="button"
+              accessibilityLabel={`Send to ${to} with Atlas Friends`}
+              style={({ pressed }) => [styles.friend, pressed && styles.pressed]}>
+              <View style={styles.friendIcon}>
+                <Icon name="paper-plane-outline" size={18} color="textOnAccent" />
+              </View>
+              <View style={styles.friendText}>
+                <Text variant="bodyStrong">{`Send to ${to}`}</Text>
+                <Text variant="caption" color="textSecondary">Atlas Friends, instant and free</Text>
+              </View>
+              <Icon name="chevron-forward" size={18} color="textSecondary" />
+            </Pressable>
+          ) : (
+          <>
           {coins.length > 1 ? (
             <View style={styles.coins} accessibilityRole="radiogroup" accessibilityLabel="They get it as">
               {coins.map((c) => (
@@ -216,6 +234,8 @@ export default function PayoutAbroadScreen() {
             onPress={send}
             style={styles.cta}
           />
+          </>
+          )}
         </>
       )}
     </Screen>
@@ -263,6 +283,26 @@ const styles = themedStyles(() => ({
   },
   chipOn: {
     backgroundColor: colors.accentPink,
+  },
+  friend: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    padding: spacing.lg,
+    borderRadius: radii.lg,
+    backgroundColor: colors.bgSurface,
+  },
+  friendIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.accentPink,
+  },
+  friendText: {
+    flex: 1,
+    gap: 2,
   },
   review: {
     gap: spacing.md,
