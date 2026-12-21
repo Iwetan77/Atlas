@@ -223,7 +223,8 @@ export function SlideToBuy({ label, sport, disabled, progress, onSlide, celebrat
 
 const FILL = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
 const styles = themedStyles(() => ({
-  root: { flex: 0 },
+  // Sized by the track, never stretched or squeezed (flex: 0 collapses it to nothing on the web).
+  root: { flexGrow: 0, flexShrink: 0 },
   off: { opacity: 0.45 },
   track: { height: TRACK, borderRadius: radii.pill, overflow: 'hidden', backgroundColor: colors.bgTabBar, justifyContent: 'center' },
   faint: { ...FILL, opacity: 0.16 },
