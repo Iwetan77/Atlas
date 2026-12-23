@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 import { engineGet, enginePost, SAFE_TO_REPLAY } from '@/api/client';
 import type { ExecutionPlan, Money } from '@/api/contract';
@@ -54,9 +54,22 @@ export async function predictionGeo(): Promise<boolean> {
 // Answers are kept per request for this run, so a topic never shows another topic's list, a topic
 // opened before shows at once, and two screens asking for the same list share one request.
 type Listing = { markets: PredictionMarket[]; events: PredictionEvent[] | null };
-const listings = new Map<string, { at: number; value: Listing }>();
-const listingFailures = new Map<string, string>();
-const listingsLoading = new Map<string, { at: number; run: Promise<void> }>();
+// Each list's state is replaced whole and announced, and screens subscribe to it. The React Compiler
+// remembers what a render reads from a plain Map, so a list that landed later was never drawn: Football
+// and every search spun until you left and came back (2026-12-22).
+type ListingState = { at: number; value: Listing | null; error: string | null; loading: boolean };
+const NO_LISTING: ListingState = { at: 0, value: null, error: null, loading: false };
+const listings = new Map<string, ListingState>();
+const listingRuns = new Map<string, { at: number; run: Promise<void> }>();
+const listingListeners = new Set<() => void>();
+function subscribeListings(listener: () => void) {
+  listingListeners.add(listener);
+  return () => { listingListeners.delete(listener); };
+}
+function setListing(path: string, change: Partial<ListingState>) {
+  listings.set(path, { ...(listings.get(path) ?? NO_LISTING), ...change });
+  listingListeners.forEach((listener) => listener());
+}
 // A request older than this isn't joined; a fresh one starts (it should have answered by now).
 const LISTING_STUCK_MS = 25_000;
 // The whole load, sign-in token included, gives up after this, so a spinner always ends.
@@ -67,12 +80,10 @@ const listingPath = (query: string, topic: string, country: string | null) =>
   + (country ? '&country=' + encodeURIComponent(country) : '');
 function loadListing(path: string, token: () => Promise<string | null>, force = false): Promise<void> {
   const kept = listings.get(path);
-  if (!force && kept && Date.now() - kept.at < LISTING_FRESH_MS) return Promise.resolve();
-  const running = listingsLoading.get(path);
+  if (!force && kept?.value && Date.now() - kept.at < LISTING_FRESH_MS) return Promise.resolve();
+  const running = listingRuns.get(path);
   if (running && !force && Date.now() - running.at < LISTING_STUCK_MS) return running.run;
   const entry = { at: Date.now() } as { at: number; run: Promise<void> };
-  // A new try isn't shown as the last one's error while it runs.
-  listingFailures.delete(path);
   entry.run = (async () => {
     try {
       let timer: ReturnType<typeof setTimeout> | undefined;
@@ -83,20 +94,23 @@ function loadListing(path: string, token: () => Promise<string | null>, force = 
         (async () => engineGet<{ markets: PredictionMarket[]; events?: PredictionEvent[] }>(path, await token(), { timeoutMs: 20_000, retries: 1 }))(),
         deadline,
       ]).finally(() => clearTimeout(timer));
-      listings.set(path, { at: Date.now(), value: { markets: data.markets, events: data.events ?? null } });
-      listingFailures.delete(path);
+      setListing(path, { at: Date.now(), value: { markets: data.markets, events: data.events ?? null }, error: null,
+        ...(listingRuns.get(path) === entry ? { loading: false } : {}) });
     } catch (e) {
-      listingFailures.set(path, e instanceof Error ? e.message : 'Markets could not load.');
-    } finally { if (listingsLoading.get(path) === entry) listingsLoading.delete(path); }
+      // A newer try is running: this one's error isn't shown.
+      if (listingRuns.get(path) === entry) setListing(path, { error: e instanceof Error ? e.message : 'Markets could not load.', loading: false });
+    } finally { if (listingRuns.get(path) === entry) listingRuns.delete(path); }
   })();
-  listingsLoading.set(path, entry);
+  listingRuns.set(path, entry);
+  // A new try isn't shown as the last one's error while it runs.
+  setListing(path, { error: null, loading: true });
   return entry.run;
 }
 // `enabled` false: nothing is asked (For you is showing, and its own feed is what's on the screen).
 export function usePredictionMarkets(query: string, topic = '', country: string | null = null, enabled = true) {
   const { authenticated, getAccessToken } = useAtlasAuth();
   const path = listingPath(query, topic, country);
-  const [, redraw] = useReducer((n: number) => n + 1, 0);
+  const state = useSyncExternalStore(subscribeListings, () => listings.get(path) ?? NO_LISTING, () => NO_LISTING);
   const token = useRef(getAccessToken);
   useEffect(() => { token.current = getAccessToken; });
   useEffect(() => {
@@ -106,19 +120,18 @@ export function usePredictionMarkets(query: string, topic = '', country: string 
     // asked for it lately) is asked once more by itself before the error shows.
     const timer = setTimeout(() => {
       void loadListing(path, () => token.current())
-        .then(() => (active && !listings.has(path) ? loadListing(path, () => token.current(), true) : undefined))
-        .finally(() => { if (active) redraw(); });
+        .then(() => (active && !listings.get(path)?.value ? loadListing(path, () => token.current(), true) : undefined));
     }, query ? 500 : 0);
     return () => { active = false; clearTimeout(timer); };
   }, [authenticated, enabled, path, query]);
-  const value = listings.get(path)?.value ?? null;
-  const error = value ? null : listingFailures.get(path) ?? null;
+  const { value } = state;
+  const error = value ? null : state.error;
   return {
     markets: value?.markets ?? null,
     events: value?.events ?? null,
     error,
-    loading: listingsLoading.has(path) || (!value && !error),
-    reload: () => { listingFailures.delete(path); redraw(); void loadListing(path, () => token.current(), true).finally(redraw); },
+    loading: state.loading || (!value && !error),
+    reload: () => { void loadListing(path, () => token.current(), true); },
   };
 }
 // Loads the first topic chips' lists quietly, one at a time, once For you is on the screen, so tapping
