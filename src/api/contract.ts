@@ -252,8 +252,7 @@ export type DepositState = 'waiting' | 'processing' | 'done' | 'incomplete' | 'r
 // GET /v1/payouts/countries → Nigeria first ('bank': Send to bank), then countries paid in their
 // own stablecoin on Celo ('wallet'). POST /v1/payouts/quote { country, address, amount (their
 // currency), displayCurrency } → PayoutQuote; POST /v1/payouts/quotes/{quoteId}/execute → ExecutionPlan.
-// `coins`: what a wallet there can be paid in, its own coin first ("KESm", "USDT").
-export type PayoutCountry = { code: string; name: string; currency: DisplayCurrency; to: 'bank' | 'wallet'; coin: string | null; coins?: string[] };
+export type PayoutCountry = { code: string; name: string; currency: DisplayCurrency; to: 'bank' | 'wallet'; coin: string | null };
 export type PayoutQuote = {
   quoteId: string;
   country: string;
@@ -473,7 +472,8 @@ export type SendDestination =
   | { type: 'cashlink'; escrow: string; message?: string };
 
 // POST /v1/sends/quote → SendQuote. `amount` is what leaves the balance, in the display currency.
-export type SendQuoteRequest = { destination: SendDestination; amount: Money };
+// `displayCurrency`: a friend paid in their country's currency; the fee and total come back in this one.
+export type SendQuoteRequest = { destination: SendDestination; amount: Money; displayCurrency?: DisplayCurrency };
 
 export type SendQuote = {
   quoteId: string;
