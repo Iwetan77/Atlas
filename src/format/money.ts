@@ -24,6 +24,11 @@ export function formatMoney(money: Money): string {
   return numberFormat(money.currency).format(Number(money.amount));
 }
 
+// Money in a currency that isn't the user's own: always its full symbol, "CA$50.00", never a bare "$".
+export function formatForeignMoney(money: Money): string {
+  return `${currencySymbol(money.currency)}${groupDigits(Number(money.amount).toFixed(currencyInfo(money.currency).decimals))}`;
+}
+
 // Gains and losses: always signed, "+₦1,500.00" / "−₦1,500.00".
 export function formatSignedMoney(money: Money): string {
   const n = Number(money.amount);

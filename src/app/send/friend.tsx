@@ -1,12 +1,12 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
-import type { Recipient } from '@/api/contract';
 import { useRunIntent } from '@/api/intents';
-import { executeSend, HANDLE_RE, listFriends, normaliseHandle, requestSendQuote, resolveHandle, starFriend, type AtlasFriend } from '@/api/send';
+import { executeSend, HANDLE_RE, listFriends, normaliseHandle, requestSendQuote, starFriend, type AtlasFriend } from '@/api/send';
+import { useHandleLookup } from '@/api/use-handle-lookup';
 import { useLiveQuote } from '@/api/use-live-quote';
-import { errorMessage, useAtlasAuth } from '@/auth/context';
+import { useAtlasAuth } from '@/auth/context';
 import { AmountInput } from '@/components/amount-input';
 import { ProfileAvatar } from '@/components/profile-avatar';
 import { ResultView } from '@/components/result-view';
@@ -25,7 +25,6 @@ import { friendlyTxError } from '@/signing/errors';
 import { colors, radii, spacing, themedStyles } from '@/theme';
 import { useBackToWithdraw } from '@/funding/withdraw';
 
-type Lookup = { state: 'idle' | 'looking' } | { state: 'found'; recipient: Recipient } | { state: 'none' | 'error'; message: string };
 type Phase = { kind: 'edit' } | { kind: 'sending' } | { kind: 'done'; label: string } | { kind: 'failed'; message: string };
 
 export default function SendToFriendScreen() {
@@ -33,11 +32,7 @@ export default function SendToFriendScreen() {
   const { displayCurrency } = useSettings();
   const runIntent = useRunIntent();
 
-  // Pay out hands someone on Atlas over here with their handle filled in.
-  const { to } = useLocalSearchParams<{ to?: string }>();
-  const [raw, setRaw] = useState(() => to ?? '');
-  // The last lookup, tagged with the handle it's for. Anything newer is still being looked up.
-  const [answer, setAnswer] = useState<{ handle: string; lookup: Lookup } | null>(null);
+  const [raw, setRaw] = useState('');
   const [amount, setAmount] = useState('');
   const [phase, setPhase] = useState<Phase>({ kind: 'edit' });
   useBackToWithdraw(phase.kind === 'done');
@@ -56,31 +51,11 @@ export default function SendToFriendScreen() {
 
   const handle = normaliseHandle(raw);
   const valid = HANDLE_RE.test(handle);
-  const lookup: Lookup = !valid ? { state: 'idle' } : answer?.handle === handle ? answer.lookup : { state: 'looking' };
+  const lookup = useHandleLookup(valid ? handle : null);
   const recipient = lookup.state === 'found' ? lookup.recipient : null;
   const starred = !!recipient && !!friends?.find((f) => f.handle === recipient.handle)?.favorite;
   const shown = (friends ?? []).filter((f) => (tab === 'favorites' ? f.favorite : f.lastUsedAtUnixMs > 0)).slice(0, 8);
   const value = Number(amount) || 0;
-
-  // Look the handle up once typing pauses.
-  useEffect(() => {
-    if (!valid) return;
-    let live = true;
-    const id = setTimeout(async () => {
-      let next: Lookup;
-      try {
-        const found = await resolveHandle(getAccessToken, handle);
-        next = found ? { state: 'found', recipient: found } : { state: 'none', message: `No one on Atlas is @${handle}` };
-      } catch (e) {
-        next = { state: 'error', message: errorMessage(e) };
-      }
-      if (live) setAnswer({ handle, lookup: next });
-    }, 400);
-    return () => {
-      live = false;
-      clearTimeout(id);
-    };
-  }, [handle, valid, getAccessToken]);
 
   const request = useCallback(
     () =>

@@ -5,7 +5,7 @@ import type { DisplayCurrency } from '@/api/contract';
 import { Card } from '@/components/ui/card';
 import { fittedType, Text } from '@/components/ui/text';
 import { currencyInfo } from '@/format/currencies';
-import { currencySymbol, formatMoney, groupDigits } from '@/format/money';
+import { currencySymbol, groupDigits } from '@/format/money';
 import { colors, maxFontScale, radii, spacing, themedStyles } from '@/theme';
 
 
@@ -90,7 +90,7 @@ export function AmountInput({
             })
           : currencyInfo(currency).quick.map((q) => (
               <Pressable key={q} onPress={() => onChange(String(q))} style={styles.chip}>
-                <Text variant="label" numberOfLines={1} adjustsFontSizeToFit>{formatMoney({ amount: String(q), currency }).replace(/\.00$/, '')}</Text>
+                <Text variant="label" numberOfLines={1} adjustsFontSizeToFit>{`${currencySymbol(currency)}${groupDigits(String(q))}`}</Text>
               </Pressable>
             ))}
         {/* Selling: 25%, 50%, 75%, then Max; typing is the custom amount. */}
