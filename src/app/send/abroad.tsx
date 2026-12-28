@@ -24,7 +24,7 @@ import { Flag } from '@/components/ui/flag';
 import { PillButton } from '@/components/ui/pill-button';
 import { Screen } from '@/components/ui/screen';
 import { Text } from '@/components/ui/text';
-import { formatMoney, hiddenMoney } from '@/format/money';
+import { formatForeignMoney, formatMoney, hiddenMoney } from '@/format/money';
 import { useBackToWithdraw } from '@/funding/withdraw';
 import { useSettings } from '@/settings/context';
 import { friendlyTxError } from '@/signing/errors';
@@ -106,7 +106,8 @@ export default function PayoutAbroadScreen() {
     if (text) setAddress(text);
   };
 
-  const show = (m: Money) => (stealthMode ? hiddenMoney(m.currency) : formatMoney(m));
+  const show = (m: Money) =>
+    stealthMode ? hiddenMoney(m.currency) : m.currency === displayCurrency ? formatMoney(m) : formatForeignMoney(m);
 
   const send = async () => {
     if (!quote) return;
