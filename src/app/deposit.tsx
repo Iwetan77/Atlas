@@ -6,6 +6,8 @@ import QRCodeStyled from 'react-native-qrcode-styled';
 
 import { engineGet, enginePost, SAFE_TO_REPLAY } from '@/api/client';
 import type { DepositAddress, DepositJourney as Journey, DepositNetwork, DepositState } from '@/api/contract';
+import { useBalance } from '@/api/balance';
+import { celoAmount, pocketsLive } from '@/api/pockets';
 import { errorMessage, useAtlasAuth } from '@/auth/context';
 import { AmountInput } from '@/components/amount-input';
 import { MoneyError } from '@/components/money-error';
@@ -18,25 +20,29 @@ import { Screen } from '@/components/ui/screen';
 import { TokenChainLogo } from '@/components/token-chain-logo';
 import { SelectSheet } from '@/components/ui/select-sheet';
 import { Text } from '@/components/ui/text';
-import { formatMoney } from '@/format/money';
+import { formatMoney, hiddenMoney } from '@/format/money';
 import { useAddMoney } from '@/funding/add-money';
+import { openMove } from '@/funding/move-money';
 import { useSettings } from '@/settings/context';
 import { colors, radii, spacing, themedStyles } from '@/theme';
 
 // Base and Solana USDC go straight to the user's own wallets: Base is Spendable, where deposits
 // belong, so it comes first; Solana is Trading. Every other network gets a one-off deposit address
-// that turns what arrives into USDC in Spendable.
+// that turns what arrives into USDC in Spendable. USDT on Celo goes to their own address there (the
+// Base one): no deposit service takes it, so it's moved into Spendable once it lands.
 const LOGOS = 'https://cdn.layerswap.io/layerswap';
-const OWN: { id: 'base' | 'solana'; label: string; network: string; chainIcon: string; lands: string }[] = [
-  { id: 'base', label: 'USDC on Base', network: 'Base', chainIcon: `${LOGOS}/networks/base_mainnet.png`, lands: 'Spendable' },
-  { id: 'solana', label: 'USDC on Solana', network: 'Solana', chainIcon: `${LOGOS}/networks/solana_mainnet.png`, lands: 'Trading' },
+const OWN: { id: 'base' | 'solana' | 'celo'; asset: 'USDC' | 'USDT'; label: string; network: string; chainIcon: string; lands: string }[] = [
+  { id: 'base', asset: 'USDC', label: 'USDC on Base', network: 'Base', chainIcon: `${LOGOS}/networks/base_mainnet.png`, lands: 'Spendable' },
+  { id: 'solana', asset: 'USDC', label: 'USDC on Solana', network: 'Solana', chainIcon: `${LOGOS}/networks/solana_mainnet.png`, lands: 'Trading' },
+  { id: 'celo', asset: 'USDT', label: 'USDT on Celo', network: 'Celo', chainIcon: `${LOGOS}/networks/celo_mainnet.png`, lands: '' },
 ];
 
 // Receive money from a wallet or an exchange, on the network the user picks. Chain names show only
 // here, because sending on the wrong network is how people lose money.
 export default function DepositScreen() {
   const { wallets, getAccessToken } = useAtlasAuth();
-  const { displayCurrency } = useSettings();
+  const { displayCurrency, stealthMode } = useSettings();
+  const { data: balance } = useBalance();
   const [networks, setNetworks] = useState<DepositNetwork[]>([]);
   const [picked, setPicked] = useState<string>('base');
   const [amount, setAmount] = useState('');
@@ -85,7 +91,9 @@ export default function DepositScreen() {
 
   const own = OWN.find((o) => o.id === picked);
   const other = networks.find((n) => n.id === picked);
-  const address = own ? wallets[own.id] : deposit?.address;
+  const address = own ? wallets[own.id === 'celo' ? 'base' : own.id] : deposit?.address;
+  // What's already at their Celo address, waiting to be moved.
+  const onCelo = picked === 'celo' && balance ? celoAmount(balance) : 0;
 
   const choose = (id: string) => {
     setPicked(id);
@@ -133,6 +141,28 @@ export default function DepositScreen() {
   ].filter(Boolean).join(' · ') : '';
   const only = deposit ? `${deposit.asset} on ${deposit.network}` : own?.label;
 
+  const ownItem = (o: (typeof OWN)[number]) => ({
+    key: o.id as string,
+    label: o.label,
+    ...(o.lands ? { detail: o.lands } : {}),
+    leadingNode: <TokenChainLogo symbol={o.asset} iconUrl={null} chainIconUrl={o.chainIcon} size={28} />,
+  });
+  // The two Celo dollars sit together, USDC first.
+  const celo = ownItem(OWN[2]);
+  const items = [
+    ...OWN.slice(0, 2).map(ownItem),
+    ...networks.flatMap((n) => {
+      const item = {
+        key: n.id,
+        label: n.label,
+        leadingNode: <TokenChainLogo symbol={n.asset} iconUrl={n.assetIcon} chainIconUrl={n.chainIcon} size={28} />,
+        more: n.featured === false,
+      };
+      return n.id === 'celo-usdc' ? [item, celo] : [item];
+    }),
+    ...(networks.some((n) => n.id === 'celo-usdc') ? [] : [celo]),
+  ];
+
   return (
     <Screen>
       <BackHeader title="Deposit" />
@@ -143,20 +173,7 @@ export default function DepositScreen() {
         value={picked}
         onChange={choose}
         moreLabel="More coins"
-        items={[
-          ...OWN.map((o) => ({
-            key: o.id,
-            label: o.label,
-            detail: o.lands,
-            leadingNode: <TokenChainLogo symbol="USDC" iconUrl={null} chainIconUrl={o.chainIcon} size={28} />,
-          })),
-          ...networks.map((n) => ({
-            key: n.id,
-            label: n.label,
-            leadingNode: <TokenChainLogo symbol={n.asset} iconUrl={n.assetIcon} chainIconUrl={n.chainIcon} size={28} />,
-            more: n.featured === false,
-          })),
-        ]}
+        items={items}
       />
 
       {other && !deposit ? (
@@ -212,6 +229,14 @@ export default function DepositScreen() {
             />
             <PillButton label="Share" icon="share-outline" tone="secondary" onPress={() => Share.share({ message: address })} style={styles.action} />
           </View>
+          {onCelo >= 0.01 && balance && pocketsLive(balance) ? (
+            <PillButton
+              label={`Move ${stealthMode ? hiddenMoney(balance.total.currency) : formatMoney({ amount: onCelo.toFixed(2), currency: balance.total.currency })} to Spendable`}
+              icon="swap-horizontal"
+              tone="secondary"
+              onPress={() => openMove('from_celo')}
+            />
+          ) : null}
           {deposit ? <DepositProgress state={state} journey={journey} network={deposit.network} asset={deposit.asset} /> : null}
         </Card>
       ) : own ? (
